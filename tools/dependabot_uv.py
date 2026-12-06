@@ -24,6 +24,8 @@ BOT = "dependabot[bot]"
 
 def proposal(pr: dict, commit: dict, repo: str, base: str, head: str) -> dict[str, str]:
     """Never interpret a PR title, branch name or changelog as a solver argument."""
+    if commit["commit"]["verification"]["verified"] is not True:
+        raise ValueError("GitHub did not verify the Dependabot commit signature")
     if not (
         pr["state"] == "open"
         and pr["base"]["ref"] == "main"
@@ -31,7 +33,6 @@ def proposal(pr: dict, commit: dict, repo: str, base: str, head: str) -> dict[st
         and pr["head"]["ref"].startswith("dependabot/uv/")
         and pr["user"]["login"] == commit["author"]["login"] == BOT
         and pr["commits"] == 1
-        and commit["commit"]["verification"]["verified"] is True
         and pr["head"]["sha"] == commit["sha"] == head
         and [p["sha"] for p in commit["parents"]] == [base]
     ):

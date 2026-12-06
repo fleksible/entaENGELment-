@@ -34,3 +34,32 @@ scope drift, duplicate drafts and retries. The local suite passed 1,428 tests
 with two skips and 200 subtests. Governance and actionlint passed. A live
 workflow trigger, token permissions and the CI of an automatically generated
 draft remain unverified. Keep #416 open.
+
+## Workflow review before enabling publication
+
+The strict claim check at `f464ccb` flagged the GitHub API key
+`verification.verified`. The signature check now reports a dedicated error.
+The strict check and all 30 regression tests passed locally with that change.
+
+The offline zizmor 1.32.0 scan used `--strict-collection --format=json-v1`
+on the checkout at `f464ccb` and the base above. The workflow inputs are
+unchanged by the signature diagnostic. Scope was all 17
+`.github/workflows/*.yml` files, `.github/actions/python-locked/action.yml`
+and `.github/dependabot.yml`. The base had the same paths except for
+`.github/workflows/dependabot-uv.yml`. Both scans exited 14 with no parse
+errors. Online checks were excluded. A minimal workflow_run control also
+returned 14 and triggered the expected warning.
+
+The base returned 19 advisories (15 local action references, three cooldown
+suggestions and one GITHUB_PATH write). The proposed configuration returned
+21. Both additional advisories concern `dependabot-uv.yml`.
+
+- The low-severity local action syntax advisory concerns the shared locked
+  installer. This repository's posture checker follows that local action.
+- [RISK] The high-severity trigger warning concerns `workflow_run`, which
+  can run with privileges unavailable to the upstream PR. Review this boundary
+  before merging. Both checkouts pin the trusted default-branch SHA. No PR
+  code, PR cache or upstream artifact is loaded. Proposal parsing and solving
+  run read-only. The separate writer uses fixed paths from the current attempt
+  and only creates new refs and draft PRs. The token's contents write scope
+  itself is broader than those operations. No scanner warning was suppressed.
