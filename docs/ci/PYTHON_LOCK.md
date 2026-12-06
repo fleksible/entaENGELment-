@@ -81,7 +81,7 @@ supported interpreter matrix, quality gates and SBOM reconciliation. A broad
 `uv lock --upgrade` is a separate reviewed dependency update. Never combine
 an unreported package upgrade with a lock/governance change.
 
-## Dependabot: current manual completion procedure
+## Dependabot: review and manual fallback
 
 Dependabot targets the **uv** ecosystem at the root, groups version/security
 updates, uses the explicit public PyPI registry, and excludes historical
@@ -115,6 +115,42 @@ remaining updater gap separately from the completed lock introduction in #333.
 The successful managed uv run on 2026-10-19 produced a PR; it did not prove
 that the generated PR passed the lock/export gate. The earlier relative
 `rpds-py` URL failure and the export drift are distinct observations.
+
+## Automated companion drafts for #416
+
+After a failed **Python Runtime Matrix** on a same-repository
+`dependabot/uv/` PR, `dependabot-uv.yml` runs from the default branch.
+It can also be retried from **main** with the open PR number. A retry
+is manual evidence. A successful matrix never requests a repair.
+
+1. The read-only job checks out main at the workflow SHA. It fetches PR and
+   commit metadata as data. It requires a single verified Dependabot commit
+   directly on that base, touching only existing lock/export files. After
+   main advances, wait for a rebase. Changed manifests, ambiguous targets,
+   version forks in a target or incompatible groups require manual review.
+2. The resolver uses the trusted pyproject and lock with exact stable PyPI
+   upgrades from the signed group. It disables builds and rejects all changes
+   to other package records and top-level metadata. It regenerates and checks
+   all four exports using the existing lock tool. A byte-identical bot diff
+   stops here. A different candidate is retained for seven days.
+3. Only the publication job can write. It reads fixed data paths from this
+   attempt, rechecks the source and main, and creates a fresh branch and
+   draft. No existing ref is updated. Closed drafts are respected. If PR
+   creation fails after branch creation, a retry can reuse only the exact
+   same tree and parent. The original PR remains unchanged.
+
+The repository must permit GitHub Actions to create PRs. If publication is
+blocked, use the generated files for manual review. No settings are changed
+by the workflow. With the built-in token, a maintainer must
+[approve the resulting workflow runs](https://docs.github.com/en/actions/concepts/security/github_token)
+before judging the draft's CI. Approval to run tests is separate from merge
+approval. Check the corrected head, all dependency changes, runtime matrix,
+fresh receipts, audit and SBOM. A red or missing check keeps the draft on hold.
+
+Record three outcomes separately in #416. A local replay checks generation.
+An unattended run and unchanged green companion demonstrate the fallback.
+Only a new untouched green Dependabot proposal demonstrates native updater
+consistency. Keep the manual procedure available until then.
 
 ## SBOM and reproducibility evidence
 
