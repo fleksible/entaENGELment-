@@ -20,14 +20,34 @@ Die drei Einstiegsseiten sollen dieselbe Anleitung tragen.
   vorbei.
 
 ## Aktionen
-- [x] Makefile: `PYRUN` führt die Python-Werkzeuge über `.venv/bin/python -m` aus,
-      wenn `.venv` existiert und keine andere Umgebung aktiviert ist. Sonst gilt
-      unverändert der `PATH`.
+- [x] Makefile: `PYRUN` führt pytest, ruff, black und mypy über `.venv/bin/python -m`
+      aus, `TOOLPY` die Skripte unter `tools/` und `tests/`, wenn `.venv` existiert und
+      keine andere Umgebung aktiviert ist. Sonst gilt unverändert `PATH` bzw. `$(PY)`.
+      Die Install-Targets nutzen weiter `$(PY)`.
+- [x] `tests/test_verify_pointers_security.py` startet `verify_pointers.py` mit
+      `sys.executable` statt mit dem `python` aus dem `PATH`.
 - [x] README, CONTRIBUTING und START_HERE auf einen Quickstart gebracht; uv wird
       außerhalb der Projektumgebung installiert (z. B. `pipx`), weil
       `python -m pip install` auf Systemen mit PEP 668 scheitert.
 - [x] Jest-Angabe in CONTRIBUTING auf `coverageThreshold` in `jest.config.js` verwiesen.
 - [x] uv-Hinweis in CLAUDE.md angeglichen.
+
+## Nachtrag: Codex-Review zu `829e13e`
+
+Codex meldete, dass `verify-pointers` weiter das System-`python3` nutzt und ohne
+global installiertes PyYAML scheitert. Der erste Nachweis unten lief in einer
+Umgebung mit global installiertem PyYAML und hat das verdeckt.
+
+Gegenprobe mit einem Python ohne globale Pakete (`python3 -m venv --without-pip`,
+direkt auf dem `PATH`), am Stand `829e13e`: `make verify` Exit 2. Neben
+`verify-pointers` scheiterten zwei Tests in `tests/test_verify_pointers_security.py`,
+weil sie das Skript mit `shutil.which("python")` starteten.
+
+Nach der Korrektur (`TOOLPY`, `sys.executable`) in derselben Umgebung:
+`make verify` Exit 0 (`1398 passed, 2 skipped, 200 subtests passed`),
+`make verify-governance` und `make lint` Exit 0. Ohne `.venv` erzeugt
+`make -n verify-pointers test` wieder `python3 tools/verify_pointers.py --strict`
+und `pytest -v`.
 
 ## Nachweis (lokal, ohne aktivierte Umgebung)
 - `make install-dev`: Exit 0
@@ -45,13 +65,16 @@ Die drei Einstiegsseiten sollen dieselbe Anleitung tragen.
 
 ## Risiken
 - Wer `.venv` absichtlich neben einer nicht aktivierten anderen Umgebung nutzt,
-  bekommt jetzt `.venv`. Überschreibbar mit `make test PYRUN=`.
+  bekommt jetzt `.venv`. Überschreibbar mit `make <target> VENV_PY=`.
+- `tests/unit/test_corpus_search.py` startet ein Skript mit `python3` aus dem `PATH`;
+  das Skript braucht nur die Standardbibliothek und besteht daher auch ohne `.venv`.
 
 ## Offene Punkte
 - [ ] ☐ Fallback ohne uv (`requirements-dev.txt`) bei Bedarf separat dokumentieren.
 
 ## Artefakte
 - `Makefile`
+- `tests/test_verify_pointers_security.py`
 - `README.md`
 - `CONTRIBUTING.md`
 - `docs/START_HERE.md`

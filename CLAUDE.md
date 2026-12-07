@@ -158,7 +158,7 @@ Python ≥ 3.11. Quelle der Wahrheit für Config: [`pyproject.toml`](pyproject.t
 ```bash
 make install-dev     # uv sync der dev-Gruppe aus uv.lock; verlangt exakt uv 0.12.18
                      # (lokal z. B. pipx install "uv==0.12.18"; CI: python -m pip install)
-                     # make-Targets nutzen .venv automatisch (PYRUN), Aktivieren unnötig
+                     # make-Targets nutzen .venv automatisch (PYRUN/TOOLPY), Aktivieren unnötig
 make install-hooks   # git config core.hooksPath .githooks (pre-commit guard)
 
 make verify          # KANON: port-lint + pytest + verify-pointers --strict + claim-lint

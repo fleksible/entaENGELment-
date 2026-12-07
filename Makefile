@@ -9,12 +9,15 @@ PHI ?= 0.72
 REFRACTORY ?= 120
 JS_VERIFY_CMD ?= pnpm turbo run typecheck lint build test
 
-# Python-Werkzeuge (pytest, ruff, black, mypy) laufen aus der von
-# `make install-dev` erzeugten Projektumgebung, auch wenn sie nicht aktiviert
-# ist. CI erreicht dasselbe, indem es .venv/bin vor PATH setzt. Ist bereits eine
-# Umgebung aktiviert (VIRTUAL_ENV) oder fehlt .venv, gilt wie bisher PATH.
+# Python-Werkzeuge (pytest, ruff, black, mypy) und die Skripte unter tools/
+# laufen aus der von `make install-dev` erzeugten Projektumgebung, auch wenn sie
+# nicht aktiviert ist. CI erreicht dasselbe, indem es .venv/bin vor PATH setzt.
+# Ist bereits eine Umgebung aktiviert (VIRTUAL_ENV) oder fehlt .venv, gilt wie
+# bisher PATH bzw. $(PY). Die Install-Targets nutzen bewusst weiter $(PY).
 VENV ?= .venv
-PYRUN = $(if $(VIRTUAL_ENV),,$(shell test -x $(VENV)/bin/python && echo $(VENV)/bin/python -m))
+VENV_PY = $(if $(VIRTUAL_ENV),,$(shell test -x $(VENV)/bin/python && echo $(VENV)/bin/python))
+PYRUN = $(if $(VENV_PY),$(VENV_PY) -m,)
+TOOLPY = $(or $(VENV_PY),$(PY))
 
 .PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify demo erk-drill erk-intake
 
@@ -124,7 +127,7 @@ lint:
 
 port-lint:
 	@echo "🔍 Running Port-Matrix linter (K0..K4)..."
-	@python3 tools/port_lint.py
+	@$(TOOLPY) tools/port_lint.py
 
 # Frame Operator Lint (v0.1.1) — see tools/frame_lint.py and
 # policies/frame_taxonomy_v0_1_1.yml.
@@ -140,9 +143,9 @@ frame-lint:
 	@if [ -z "$(FRAME_LINT_PATHS)" ]; then \
 		echo "frame-lint: no FRAME_LINT_PATHS set; scope to be defined."; \
 		echo "Usage: make frame-lint FRAME_LINT_PATHS=\"path/to/file.yaml ...\""; \
-		python3 tools/frame_lint.py --help >/dev/null 2>&1 || true; \
+		$(TOOLPY) tools/frame_lint.py --help >/dev/null 2>&1 || true; \
 	else \
-		python3 tools/frame_lint.py $(FRAME_LINT_PATHS); \
+		$(TOOLPY) tools/frame_lint.py $(FRAME_LINT_PATHS); \
 	fi
 
 format:
@@ -154,13 +157,13 @@ type-check:
 # === Gate Policy ===
 gate-test:
 	@echo "Testing gate with valid context (should open):"
-	python tools/mzm/gate_toggle.py 0.9 true true 1.0 true
+	$(TOOLPY) tools/mzm/gate_toggle.py 0.9 true true 1.0 true
 	@echo ""
 	@echo "Testing gate with low phi (should close):"
-	python tools/mzm/gate_toggle.py 0.5 true true 1.0 true
+	$(TOOLPY) tools/mzm/gate_toggle.py 0.5 true true 1.0 true
 	@echo ""
 	@echo "Testing gate without consent (should close):"
-	python tools/mzm/gate_toggle.py 0.9 false true 1.0 true
+	$(TOOLPY) tools/mzm/gate_toggle.py 0.9 false true 1.0 true
 
 # === DeepJump Protocol v1.2 ===
 
@@ -199,30 +202,30 @@ verify-all: verify verify-governance verify-js
 
 verify-pointers:
 	@echo "=== VERIFY POINTERS ==="
-	@$(PY) tools/verify_pointers.py --strict
+	@$(TOOLPY) tools/verify_pointers.py --strict
 
 claim-lint:
 	@echo "=== CLAIM LINT ==="
-	@$(PY) tools/claim_lint.py --scope index,spec,receipts,tools
+	@$(TOOLPY) tools/claim_lint.py --scope index,spec,receipts,tools
 
 # Docs generator: regenerate docs/voids_backlog.md from VOIDMAP.yml.
 # Not wired into `verify` — opt-in. Use `voids-backlog-check` for drift detection.
 voids-backlog:
-	@$(PY) tools/voids_backlog_gen.py
+	@$(TOOLPY) tools/voids_backlog_gen.py
 
 voids-backlog-check:
-	@$(PY) tools/voids_backlog_gen.py --check
+	@$(TOOLPY) tools/voids_backlog_gen.py --check
 
 # Drift check: ensure ui-app/lib/voidmap-parser.ts mirrors VOIDMAP.yml statuses.
 voidmap-ui-drift-check:
-	@$(PY) tools/voidmap_ui_drift_check.py
+	@$(TOOLPY) tools/voidmap_ui_drift_check.py
 
 pipeline-essentials:
-	@$(PY) tools/pipeline_essentials.py
+	@$(TOOLPY) tools/pipeline_essentials.py
 
 # CI/CD posture drift check: verify workflows declare permissions + concurrency.
 workflow-posture-check:
-	@$(PY) tools/workflow_posture_check.py
+	@$(TOOLPY) tools/workflow_posture_check.py
 
 # Calm Intake Layer: capture a document into docs/intake/raw/ (no canonisation).
 # Thin wrapper around tools/intake_add.py. See docs/intake/README.md.
@@ -231,7 +234,7 @@ intake:
 		echo "Usage: make intake FILE=<path> TITLE=\"<title>\" SOURCE=\"<source>\""; \
 		exit 2; \
 	fi
-	@$(PY) tools/intake_add.py --file "$(FILE)" --title "$(TITLE)" --source "$(SOURCE)"
+	@$(TOOLPY) tools/intake_add.py --file "$(FILE)" --title "$(TITLE)" --source "$(SOURCE)"
 
 # tesser3TAKT Save State / Re-Entry (tools/reentry_crate.py). Privat per Default:
 # Ziel out/reentry/ ist gitignored; committbare Ziele verlangen --publish.
@@ -242,19 +245,19 @@ reentry-save:
 		echo "Usage: make reentry-save MANIFEST=<savestate.yaml> [REENTRY_OUT=out/reentry]"; \
 		exit 2; \
 	fi
-	@$(PY) tools/reentry_crate.py save --manifest "$(MANIFEST)" --out "$(REENTRY_OUT)"
+	@$(TOOLPY) tools/reentry_crate.py save --manifest "$(MANIFEST)" --out "$(REENTRY_OUT)"
 
 reentry-verify:
 	@if [ -z "$(CRATE)" ]; then \
 		echo "Usage: make reentry-verify CRATE=<dir>"; \
 		exit 2; \
 	fi
-	@$(PY) tools/reentry_crate.py verify --crate "$(CRATE)"
+	@$(TOOLPY) tools/reentry_crate.py verify --crate "$(CRATE)"
 
 # ERK Guard-Drill: Fixtures als lebende Grenz-Übung replayen (rein lesend).
 # Siehe docs/annex/ERK_CONNECTIONS_v0_1.md.
 erk-drill:
-	@$(PY) tools/erk_drill.py
+	@$(TOOLPY) tools/erk_drill.py
 
 # ERK Intake-Adapter: Intake-Artefakt als MATERIAL_REGISTERED-Event erfassen.
 # Ohne LEDGER= läuft der Adapter als Dry-Run (zeigt nur das Payload).
@@ -263,20 +266,20 @@ erk-intake:
 		echo "Usage: make erk-intake FILE=<path> [LEDGER=out/erk/erk_events.jsonl]"; \
 		exit 2; \
 	fi
-	@$(PY) tools/erk_intake_adapter.py --file "$(FILE)" $(if $(LEDGER),--ledger "$(LEDGER)")
+	@$(TOOLPY) tools/erk_intake_adapter.py --file "$(FILE)" $(if $(LEDGER),--ledger "$(LEDGER)")
 
 # Demo: Minimal receipt cycle (emit → verify)
 demo:
 	@echo "=== EntaENGELment Demo: Receipt Cycle ==="
 	@mkdir -p $(OUT)/demo
 	@echo "Step 1: Emitting status receipt (HMAC-signed only if ENTA_HMAC_SECRET or CI_SECRET is set)..."
-	@$(PY) tools/status_emit.py \
+	@$(TOOLPY) tools/status_emit.py \
 		--outdir $(OUT)/demo \
 		--status PASS \
 		--H $(H) --dmi $(DMI) --phi $(PHI) --refractory $(REFRACTORY)
 	@echo ""
 	@echo "Step 2: Verifying receipt signature..."
-	@$(PY) tools/status_verify.py $(OUT)/demo/status/deepjump_status.json
+	@$(TOOLPY) tools/status_verify.py $(OUT)/demo/status/deepjump_status.json
 	@echo ""
 	@if [ -n "$$ENTA_HMAC_SECRET$$CI_SECRET" ]; then \
 		echo "=== Demo PASS: Receipt emitted, signed and signature verified ==="; \
@@ -287,7 +290,7 @@ demo:
 # Phase 2: STATUS (HMAC Receipt)
 status:
 	@mkdir -p $(OUT)
-	@$(PY) tools/status_emit.py \
+	@$(TOOLPY) tools/status_emit.py \
 		--outdir $(OUT) \
 		--status $(STATUS) \
 		--H $(H) \
@@ -296,13 +299,13 @@ status:
 		--refractory $(REFRACTORY)
 
 status-verify: status
-	@$(PY) tools/status_verify.py $(OUT)/status/deepjump_status.json
+	@$(TOOLPY) tools/status_verify.py $(OUT)/status/deepjump_status.json
 
 # Phase 3: SNAPSHOT (strict)
 snapshot:
 	@echo "=== SNAPSHOT ==="
 	@mkdir -p $(OUT)
-	@$(PY) tools/snapshot_guard.py $(OUT)/snapshot_manifest.json $(SNAPSHOT_INPUTS) --strict
+	@$(TOOLPY) tools/snapshot_guard.py $(OUT)/snapshot_manifest.json $(SNAPSHOT_INPUTS) --strict
 
 # Core verify, tests and snapshot; status and scope-specific layers are separate.
 all: verify test snapshot
@@ -315,14 +318,14 @@ deepjump: all
 # Legacy: Verify JSON receipts
 verify-json:
 	@mkdir -p $(OUT)
-	@$(PY) tests/verify_deep_jump.py --receipt $(RECEIPT) --json > $(OUT)/verify.json
+	@$(TOOLPY) tests/verify_deep_jump.py --receipt $(RECEIPT) --json > $(OUT)/verify.json
 
 # === Benchmark ===
 benchmark-replay:
 	@echo "=== Benchmark Replay: Phasor Determinism ==="
-	python3 tests/benchmark/test_phasor_replay.py
+	$(TOOLPY) tests/benchmark/test_phasor_replay.py
 	@echo "=== Benchmark Replay: Receipt Lint ==="
-	python3 tools/receipt_lint.py receipts/arc_sample.json
+	$(TOOLPY) tools/receipt_lint.py receipts/arc_sample.json
 	@echo "=== Benchmark PASS ==="
 
 # === Cleanup ===
