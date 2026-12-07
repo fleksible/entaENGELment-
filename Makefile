@@ -9,6 +9,13 @@ PHI ?= 0.72
 REFRACTORY ?= 120
 JS_VERIFY_CMD ?= pnpm turbo run typecheck lint build test
 
+# Python-Werkzeuge (pytest, ruff, black, mypy) laufen aus der von
+# `make install-dev` erzeugten Projektumgebung, auch wenn sie nicht aktiviert
+# ist. CI erreicht dasselbe, indem es .venv/bin vor PATH setzt. Ist bereits eine
+# Umgebung aktiviert (VIRTUAL_ENV) oder fehlt .venv, gilt wie bisher PATH.
+VENV ?= .venv
+PYRUN = $(if $(VIRTUAL_ENV),,$(shell test -x $(VENV)/bin/python && echo $(VENV)/bin/python -m))
+
 .PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify demo erk-drill erk-intake
 
 help:
@@ -95,25 +102,25 @@ install-hooks:
 
 # === Testing ===
 test:
-	pytest -v
+	$(PYRUN) pytest -v
 
 test-unit:
-	pytest tests/unit/ -v
+	$(PYRUN) pytest tests/unit/ -v
 
 test-integration:
-	pytest tests/integration/ -v
+	$(PYRUN) pytest tests/integration/ -v
 
 test-ethics:
-	pytest tests/ethics/ -v
+	$(PYRUN) pytest tests/ethics/ -v
 
 coverage:
-	pytest --cov --cov-report=html --cov-report=term
+	$(PYRUN) pytest --cov --cov-report=html --cov-report=term
 	@echo ""
 	@echo "Coverage report generated in htmlcov/index.html"
 
 # === Code Quality ===
 lint:
-	ruff check src/ tools/ tests/
+	$(PYRUN) ruff check src/ tools/ tests/
 
 port-lint:
 	@echo "🔍 Running Port-Matrix linter (K0..K4)..."
@@ -139,10 +146,10 @@ frame-lint:
 	fi
 
 format:
-	black src/ tools/ tests/
+	$(PYRUN) black src/ tools/ tests/
 
 type-check:
-	mypy src/ tools/
+	$(PYRUN) mypy src/ tools/
 
 # === Gate Policy ===
 gate-test:
