@@ -14,21 +14,7 @@ Wenn du nur eine Frage oder Beobachtung hast, darf sie zuerst eine Frage bleiben
 
 ## Entwicklungsumgebung einrichten
 
-```bash
-# Repository klonen
-git clone https://github.com/fleksible/entaENGELment-.git
-cd entaENGELment-
-
-# Virtuelle Umgebung erstellen
-python -m venv .venv
-source .venv/bin/activate  # Linux/Mac
-# oder: .venv\Scripts\activate  # Windows
-
-# Development Dependencies installieren (der Lock-Workflow verlangt exakt uv 0.12.18)
-python -m pip install "uv==0.12.18"
-make install-dev
-```
-
+Nutze den [reproduzierbaren Quickstart im README](README.md#i-quickstart).
 Wenn du gerade erst GitHub kennenlernst, hilft [`docs/START_HERE.md`](docs/START_HERE.md) mit den wichtigsten Begriffen und dem technischen Einstieg.
 
 ## Code-Qualität
@@ -51,7 +37,7 @@ Das Framework hat drei Test-Kategorien:
 - **Ethics Tests**: `make test-ethics` - Fail-Safes und Consent-Management
 
 Alle Tests müssen bestehen. In CI gilt als minimale Overall-Coverage-Baseline `50%` (`coverage report --fail-under=50`).
-Für JavaScript gelten zusätzlich die Jest-Schwellen: `branches: 50` sowie `functions/lines/statements: 60`.
+Die JavaScript-Coverage verwendet ein globales Budget für nicht abgedeckte Stellen und zusätzliche dateispezifische Mindestwerte. Maßgeblich ist [`coverageThreshold` in `jest.config.js`](jest.config.js).
 
 ## Commit-Konventionen
 
