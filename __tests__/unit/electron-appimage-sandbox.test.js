@@ -2,6 +2,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { TextDecoder, TextEncoder } = require('node:util');
+
+// tar 8 expects Node's text codecs, which the Jest jsdom globals omit.
+globalThis.TextDecoder ??= TextDecoder;
+globalThis.TextEncoder ??= TextEncoder;
 
 const builder = require.resolve('electron-builder');
 const appBuilder = require.resolve('app-builder-lib', { paths: [path.dirname(builder)] });

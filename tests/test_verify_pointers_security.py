@@ -6,8 +6,8 @@ directory traversal (e.g. "../secrets.json").
 
 from __future__ import annotations
 
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,8 +16,8 @@ def test_rejects_pointer_escape_repo_root() -> None:
     """Pointers that resolve outside the repo root must be rejected."""
     # Get absolute path to verify_pointers.py in the actual repo
     script_path = Path(__file__).parent.parent / "tools" / "verify_pointers.py"
-    # Use system python (not pytest's python) which has PyYAML
-    python_exe = shutil.which("python") or "/usr/local/bin/python"
+    # Same interpreter as pytest: the locked project environment provides PyYAML
+    python_exe = sys.executable
 
     with TemporaryDirectory() as td:
         td_path = Path(td)
@@ -54,8 +54,8 @@ def test_allows_dotdot_when_it_stays_inside_repo() -> None:
     """Relative paths with .. are OK if they still resolve inside repo root."""
     # Get absolute path to verify_pointers.py in the actual repo
     script_path = Path(__file__).parent.parent / "tools" / "verify_pointers.py"
-    # Use system python (not pytest's python) which has PyYAML
-    python_exe = shutil.which("python") or "/usr/local/bin/python"
+    # Same interpreter as pytest: the locked project environment provides PyYAML
+    python_exe = sys.executable
 
     with TemporaryDirectory() as td:
         td_path = Path(td)
