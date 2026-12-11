@@ -56,20 +56,25 @@ Structural changes require explicit OK per G0; detailed rules in [CLAUDE.md](CLA
 
 ## I. Quickstart
 
-**Kanonischer Verify-Befehl:**
-```bash
-make verify
-```
-Dieser eine Befehl führt aus: `port-lint`, `pytest`, `verify-pointers --strict`, `claim-lint`.
+**Reproduzierbarer Einstieg (Linux/macOS)**
 
-**3-Befehls-Setup:**
+Voraussetzungen: Python ≥ 3.11, GNU Make und `uv 0.12.18` auf dem `PATH`.
+Installiere uv außerhalb der Projektumgebung, zum Beispiel mit `pipx install "uv==0.12.18"`.
+
 ```bash
 git clone https://github.com/fleksible/entaENGELment-.git
 cd entaENGELment-
-python -m pip install "uv==0.12.18"   # exakt diese Version verlangt der Lock-Workflow
-make install-dev    # Install mit Dev-Dependencies (uv sync aus uv.lock)
-make verify         # Alles prüfen
+make install-dev   # Erstellt .venv aus uv.lock
+make verify        # Kanonische Kernprüfung
 ```
+
+`make` nutzt `.venv` automatisch. Aktivieren (`source .venv/bin/activate`)
+musst du sie nur, wenn du `pytest` & Co. direkt aufrufen willst.
+
+`make verify` prüft Ports, Python-Tests, Pointer und Claims. Für die
+Governance- und JS/TS-Prüfungen gibt es `make verify-governance` und
+`make verify-js`; `make verify-all` kombiniert alle drei. Der Security-Audit
+läuft separat in GitHub Actions.
 
 **Erfolgs-Signal (grün):**
 - Alle Tests ✅ (pytest)
@@ -79,7 +84,7 @@ make verify         # Alles prüfen
 
 **Troubleshooting (3 typische Stolpersteine):**
 1. **Python < 3.11** → `make verify` schlägt fehl; mindestens Python 3.11 erforderlich
-2. **`make install-dev` meldet `uv 0.12.18 is required`** → `python -m pip install "uv==0.12.18"` (wie in CI). Ohne uv geht auch `pip install -r requirements-dev.txt` (hash-gepinnt, ohne Projekt-Install)
+2. **`make install-dev` meldet `uv 0.12.18 is required`** → Prüfe mit `uv --version`, welche Version auf dem `PATH` liegt. Meldet `make verify`, dass `pytest` fehlt, wurde `make install-dev` noch nicht ausgeführt.
 3. **verify-pointers findet tote Links** → siehe [`docs/masterindex.md`](docs/masterindex.md) für Index-Struktur
 
 **Optional: UI starten**
