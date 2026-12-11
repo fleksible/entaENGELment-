@@ -18,23 +18,12 @@ Die technischen Modelle sind Implementationen und Forschungsproxies. Sie sind ke
 
 ## Quick Setup
 
-```bash
-# Clone
-git clone https://github.com/fleksible/entaENGELment-.git
-cd entaENGELment-
+Folge dem [reproduzierbaren Quickstart im README](../README.md#i-quickstart).
+`make install-dev` erstellt die Umgebung aus `uv.lock`; `make verify` nutzt
+sie automatisch, ohne dass du `.venv` aktivieren musst.
 
-# Create virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install with dev dependencies
-pip install -e ".[dev]"
-
-# Run tests
-pytest
-```
-
-Expected output: the test run finishes without failures. The exact count grows with the project and is not a release guarantee.
+Die Kernprüfung soll ohne Fehler enden. Die genaue Testzahl kann sich ändern
+und ist keine Release-Garantie.
 
 ---
 
