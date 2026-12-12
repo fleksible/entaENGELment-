@@ -25,6 +25,14 @@ The checker reads the following exact exception contract. A filename mention
 outside this block does not authorize a broader or different scope.
 
 <!-- workflow-posture-permissions
+dependabot-uv.yml:
+  jobs:
+    prepare:
+      contents: read
+      pull-requests: read
+    publish:
+      contents: write
+      pull-requests: write
 release.yml:
   jobs:
     create-release:
@@ -46,6 +54,7 @@ void-sync.yml:
 | `.github/workflows/ci-policy-lint.yml` | Policy JSON lint | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-python-runtime.yml` | Complete core tests and dependency consistency on Python 3.11–3.14 for PRs and main, without quality-tool interpreter constraints | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-smoke.yml` | Python smoke tests | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/dependabot-uv.yml` | Rebuild verified uv pins after a failed bot matrix, then offer a separate draft | read-only preparation, only publication can create a branch and PR | workflow and source SHA or retry PR, cancel in progress |
 | `.github/workflows/deepjump-audit.reusable.yml` | Reusable DeepJump audit core; HMAC secret is step-scoped and missing keys fail trusted runs | `contents: read` | literal `deepjump-audit-reusable-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/deepjump-ci.yml` | DeepJump verify/lint plus separate reusable audit calls: PRs pass no secrets mapping; trusted events pass only `ENTA_HMAC_SECRET` | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/metatron-guard.yml` | Blocking PR-body FOKUS/per-switch question guard; advisory commit-message check on branch pushes | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
@@ -67,9 +76,10 @@ their migration and bounded acceptance evidence are recorded in
 remains tracked in #416. A green PR does not execute tag releases or scheduled
 issue creation.
 
-[FACT] All 25 checkout steps explicitly disable credential persistence. Existing
-release and issue creation use their scoped action/API credentials; none of the
-reviewed workflow commands requires authenticated git writes after checkout.
+[FACT] Checkout steps explicitly disable credential persistence. Release,
+issue and uv draft creation use their scoped action/API credentials.
+The uv publisher runs trusted main code on a separate runner. It consumes
+only the five fixed data files generated in the same workflow attempt.
 PR CI can validate checkout consumers, but does not exercise every scheduled or
 tag-triggered side effect. The offline scanner remains a local audit, not an
 additional required check.
