@@ -8,9 +8,9 @@ registries:
     url: https://pypi.org/simple
     replaces-base: true
 updates:
-  # Drift kann im Lock oder in den Exporten liegen. dependabot-uv.yml kann
-  # einen separaten Entwurf aus signierten Zielversionen erzeugen (#416).
-  # Manuelle Prüfung und Rückfallweg bleiben in docs/ci/PYTHON_LOCK.md.
+  # Drift kann im Lock oder in den Exporten liegen. Bis zum Live-Nachweis in
+  # #416 bleibt die manuelle Auflösung nach docs/ci/PYTHON_LOCK.md maßgeblich.
+  # dependabot-uv.yml bietet nur einen separaten, noch unbelegten Entwurf an.
   - package-ecosystem: "uv"
     directory: "/"
     registries:
