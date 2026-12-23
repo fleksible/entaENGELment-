@@ -32,6 +32,7 @@ overrides:
   "brace-expansion@>=2.0.0 <2.1.2": "^2.1.2"
   "minimatch@3.1.5>brace-expansion": "5.0.12"
   "minimatch@5.1.9>brace-expansion": "5.0.12"
+  "minimatch@11>brace-expansion": "5.0.12"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
   "sharp@<0.35.5": "0.35.5"
   "tar@<8.0.2": "8.0.2"
@@ -58,6 +59,9 @@ overrides:
 # by older minimatch majors in electron-builder. Keep the named v5 API and
 # restore both legacy shapes; the packaging glob regression test covers the
 # CommonJS consumers and @electron/universal's published ESM entry.
+# The patch covers exactly 5.0.12, so the overrides above pin every minimatch
+# major to it; Dependabot otherwise resolves a newer, unpatched release (#502).
+# Raise patch file and pins together.
 patchedDependencies:
   # The AppImage launcher must fail closed when no OS sandbox is available.
   # It may not append --no-sandbox after a failed user-namespace heuristic.
