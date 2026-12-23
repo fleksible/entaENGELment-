@@ -7,6 +7,7 @@ Nachweisen durch den Auftraggeber ausdrücklich delegiert.
 ## Gegenstand und Entscheidung
 
 **HOLD: Aktueller High-Audit blockiert den Merge.**
+*(Stand 2026-11-17, aufgehoben am 2026-12-23, siehe [Nachtrag](#nachtrag-vom-2026-12-23).)*
 Der geprüfte Dependency-Diff ändert die Lint-Konfiguration und mehrere gemeinsam
 verwendete transitive Werkzeuge. Er ist kein zusätzliches Next.js-Runtime-Patch.
 Die bereits vorhandenen CI-Läufe decken Lint, Typprüfung, statischen UI-Build,
@@ -146,3 +147,33 @@ ist für die hier fehlenden Nutzungspfade nicht erforderlich. Bei zukünftigem
 Serverbetrieb, Cache Components oder aktivierter Bildoptimierung muss die
 Erreichbarkeit neu bewertet werden. Governance-Regeln und menschliche
 Commit-Zuständigkeit ändern sich durch diese Versionspflege nicht.
+
+## Nachtrag vom 2026-12-23
+
+**HOLD aufgehoben.** Die Bedingung aus dem vorigen Abschnitt ist entfallen, ohne
+Reparatur und ohne Ausnahmeregel:
+
+- [GHSA-fc5q-39xc-vjpf](https://osv.dev/vulnerability/GHSA-fc5q-39xc-vjpf) /
+  CVE-2026-112366 wurde am 2026-11-18 zurückgezogen, laut Advisory „because it is not
+  a security issue“. `picomatch` 4.0.7 und 2.3.2 bleiben unverändert im Lock.
+- `pnpm audit` endet am Stand dieses Nachtrags mit Exit 0. Die oben genannten Befunde zu
+  `glob`, `minimatch` und `deepmerge` erscheinen nicht mehr.
+- Das ist keine völlige Befundfreiheit: Die ältere, begründete Ausnahme für `braces`
+  (GHSA-vfj7-8cjw-p6xm, `pnpm-workspace.yaml`) gilt weiter. Ihr Pfad führt über
+  `eslint-config-next` und `@next/eslint-plugin-next` und bleibt mit 16.4.6 bestehen.
+
+**Ersetzt statt aktualisiert.** #475 kollidierte mit `main`, und Dependabot aktualisiert
+keinen PR mit fremden Commits. Das Update kommt deshalb über einen neuen PR von `main`
+(Basis `0fb305d`). Dieser Bericht ist mit seinen beiden ursprünglichen Commits übernommen.
+
+**Kleinerer Scope.** Die Tabelle oben beschreibt den Lock von #475, nicht den
+übernommenen. `python tools/lockfile_scope_diff.py --base origin/main --head HEAD`
+meldet am neuen Lock nur zwei geänderte Pakete, `eslint-config-next` und
+`@next/eslint-plugin-next` (16.4.3 -> 16.4.6). Daneben zeigen fünf Babel-Kanten jetzt auf
+`@babel/code-frame` bzw. `@babel/helper-validator-identifier` 7.29.20 statt 7.29.7; beide
+Versionen lagen schon vorher im Lock. Die übrigen Kanten sind neu geschriebene
+Peer-Kontexte des ESLint-Import-Resolvers bei gleichen Versionen.
+
+Lokal geprüft: Frozen Install, `pnpm audit`, die fünf Turbo-Aufgaben (Typprüfung, Lint,
+Build, Tests) ohne Cache und 74 Root-Jest-Tests bestanden. Für den Merge gilt die CI am
+Head des neuen PRs.
