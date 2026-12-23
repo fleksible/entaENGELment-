@@ -25,7 +25,7 @@
   },
   "keywords": [],
   "devDependencies": {
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "electron": "45.8.2",
     "electron-builder": "^26.18.0",
     "jest": "^30.5.2",
