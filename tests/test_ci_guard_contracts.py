@@ -142,21 +142,42 @@ def test_pr_guard_reads_configured_prefix_only_for_dependabot(
     assert (result.returncode == 0) == accepted, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("job", ["JS_RESULT", "PYTHON_RESULT", "UI_RESULT"])
+AGGREGATE_RESULTS = ("JS_RESULT", "PYTHON_RESULT", "CORE_RESULT", "WORKSPACE_RESULT")
+
+
+@pytest.mark.parametrize("job", AGGREGATE_RESULTS)
 @pytest.mark.parametrize("outcome", ["failure", "skipped", "cancelled", ""])
 def test_test_aggregate_rejects_non_success(tmp_path: Path, job: str, outcome: str) -> None:
     step = _steps("test.yml", "all-tests-pass")[0]
-    values = {"JS_RESULT": "success", "PYTHON_RESULT": "success", "UI_RESULT": "success"}
+    values = dict.fromkeys(AGGREGATE_RESULTS, "success")
     values[job] = outcome
     assert _run(step["run"], tmp_path, **values).returncode != 0
 
 
 def test_test_aggregate_accepts_success(tmp_path: Path) -> None:
     step = _steps("test.yml", "all-tests-pass")[0]
-    result = _run(
-        step["run"], tmp_path, JS_RESULT="success", PYTHON_RESULT="success", UI_RESULT="success"
-    )
+    result = _run(step["run"], tmp_path, **dict.fromkeys(AGGREGATE_RESULTS, "success"))
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_required_aggregate_covers_every_test_job_and_reusable_layer() -> None:
+    """A test layer outside `needs` could fail while the required check is green."""
+    workflows = ROOT / ".github/workflows"
+    jobs = yaml.safe_load((workflows / "test.yml").read_text())["jobs"]
+    aggregate = jobs["all-tests-pass"]
+    needs = set(aggregate["needs"])
+    assert aggregate["name"] == "All Tests Pass"
+    assert needs == set(jobs) - {"all-tests-pass"}
+    assert set(aggregate["steps"][0]["env"].values()) == {
+        f"${{{{ needs.{job}.result }}}}" for job in needs
+    }
+    called = {job["uses"].rpartition("/")[2] for job in jobs.values() if "uses" in job}
+    assert called == {"ci-python-runtime.yml", "ci-js-workspace.yml"}
+    for name in called:
+        # A group built from github.workflow would equal the caller's group and
+        # cancel the calling run.
+        document = yaml.safe_load((workflows / name).read_text())
+        assert "github.workflow" not in document["concurrency"]["group"]
 
 
 @pytest.mark.parametrize(

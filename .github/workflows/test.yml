@@ -17,6 +17,7 @@ jobs:
   test-javascript:
     name: JavaScript Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -36,10 +37,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run JavaScript tests
-        run: pnpm run test:js
-
-      - name: Run JavaScript tests with coverage
+      - name: Run JavaScript tests with coverage thresholds
         run: pnpm run test:js:coverage
 
       - name: Upload JS coverage report
@@ -52,6 +50,7 @@ jobs:
   test-python:
     name: Python Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     strategy:
       matrix:
@@ -89,46 +88,32 @@ jobs:
           path: Fractalsense/htmlcov/
           retention-days: 14
 
-  ui-build:
-    name: UI Build
-    runs-on: ubuntu-latest
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
+  core-python:
+    name: Core Python
+    uses: ./.github/workflows/ci-python-runtime.yml
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
+  js-workspace:
+    name: JS/TS Workspace
+    uses: ./.github/workflows/ci-js-workspace.yml
 
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build UI
-        run: pnpm --filter entaengelment-ui build
-
+  # Required by branch protection. Every test layer belongs in `needs` and in the
+  # step below; tests/test_ci_guard_contracts.py checks that they match.
   all-tests-pass:
     name: All Tests Pass
-    needs: [test-javascript, test-python, ui-build]
+    needs: [test-javascript, test-python, core-python, js-workspace]
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require every test job to succeed
         env:
           JS_RESULT: ${{ needs.test-javascript.result }}
           PYTHON_RESULT: ${{ needs.test-python.result }}
-          UI_RESULT: ${{ needs.ui-build.result }}
+          CORE_RESULT: ${{ needs.core-python.result }}
+          WORKSPACE_RESULT: ${{ needs.js-workspace.result }}
         run: |
           test "$JS_RESULT" = success
           test "$PYTHON_RESULT" = success
-          test "$UI_RESULT" = success
-          echo "All JavaScript, Python, and UI build checks passed successfully!"
+          test "$CORE_RESULT" = success
+          test "$WORKSPACE_RESULT" = success
+          echo "All JavaScript, FractalSense, core Python and workspace checks passed."

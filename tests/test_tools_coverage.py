@@ -420,9 +420,27 @@ class TestReceiptLintImport:
             errors = rl.lint_file(sample, strict=False)
             assert errors == []
 
-    def test_iter_yaml_files(self, tmp_path):
+    def test_iter_receipt_files_covers_yaml_and_json(self, tmp_path):
         rl = self._import()
-        (tmp_path / "a.yaml").write_text("key: value\n")
-        (tmp_path / "b.json").write_text("{}\n")
-        yaml_files = list(rl.iter_yaml_files(tmp_path))
-        assert len(yaml_files) == 1
+        for name in ("a.yaml", "b.json", "c.yml", "notes.md"):
+            (tmp_path / name).write_text("{}\n")
+        names = {path.name for path in rl.iter_receipt_files(tmp_path)}
+        assert names == {"a.yaml", "b.json", "c.yml"}
+
+    @pytest.mark.parametrize(
+        ("content", "expected_exit", "diagnostic"),
+        [
+            ('{"a": 1, "b": 2}', 0, "PASS (1 files)"),
+            ('{"a": 1, "a": 2}', 1, "Duplicate key: 'a'"),
+            (None, 1, "no receipt files found"),
+        ],
+    )
+    def test_directory_lint_never_passes_unchecked(
+        self, tmp_path, monkeypatch, capsys, content, expected_exit, diagnostic
+    ):
+        rl = self._import()
+        if content is not None:
+            (tmp_path / "receipt.json").write_text(content)
+        monkeypatch.setattr("sys.argv", ["receipt_lint.py", str(tmp_path)])
+        assert rl.main() == expected_exit
+        assert diagnostic in capsys.readouterr().out

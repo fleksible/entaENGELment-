@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tools import workflow_posture_check as wpc
 
 
@@ -34,6 +36,7 @@ concurrency:
 jobs:
   noop:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: echo ok
 """
@@ -79,6 +82,7 @@ permissions:
 jobs:
   noop:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: echo ok
 """
@@ -583,6 +587,20 @@ def test_whole_context_job_wide_secret_is_rejected(tmp_path: Path) -> None:
 
     assert ok is False
     assert any("job-wide env" in line for line in lines)
+
+
+@pytest.mark.parametrize("value", [None, "0", "61", "true", '"5"', "${{ vars.LIMIT }}"])
+def test_jobs_with_steps_need_a_bounded_timeout(tmp_path: Path, value: str | None) -> None:
+    line = "" if value is None else f"    timeout-minutes: {value}\n"
+    body = GOOD_READ_ONLY.replace("    timeout-minutes: 5\n", line)
+    assert body != GOOD_READ_ONLY
+    _make_workflow(tmp_path, "ci.yml", body)
+    _make_map(tmp_path, "# map\n")
+
+    ok, lines = wpc.build_results(tmp_path)
+
+    assert ok is False
+    assert any("job 'noop' needs 'timeout-minutes'" in line for line in lines)
 
 
 def test_no_workflows_is_ok(tmp_path: Path) -> None:

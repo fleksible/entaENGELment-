@@ -161,7 +161,8 @@ make install-dev     # uv sync der dev-Gruppe aus uv.lock; verlangt exakt uv 0.1
                      # make-Targets nutzen .venv automatisch (PYRUN/TOOLPY), Aktivieren unnötig
 make install-hooks   # git config core.hooksPath .githooks (pre-commit guard)
 
-make verify          # KANON: port-lint + pytest + verify-pointers --strict + claim-lint
+make verify          # KANON: port-lint + pytest + verify-pointers --strict
+                     # + claim-lint --strict + receipt-lint --strict (wie in der CI)
 make verify-core     # Gleiche Kern-Membran ohne Status/Snapshot
 make verify-governance  # workflow-posture + VOID-backlog-drift + voidmap-ui-drift
 make verify-js       # ui-app/packages via pnpm (frozen lockfile) + Turbo
@@ -228,7 +229,7 @@ pnpm turbo run typecheck lint build test  # = der JS_VERIFY_CMD aus verify-js
 
 > Wichtig: PRs, die das JS/TS-Workspace-Wiring berühren — `ui-app/`, `packages/`,
 > `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `turbo.json` oder
-> `tsconfig.base.json` (= der `paths`-Filter von `ci-js-workspace.yml`) — sind
+> `tsconfig.base.json` — sind
 > **nicht** von einem reinen Python-`make verify` abgedeckt → zusätzlich `make verify-js`.
 
 ### Pre-Commit Hook (`.githooks/pre-commit`)
@@ -257,7 +258,7 @@ Experimentell/Forschung — **kein Production-Use**. Details: [README.md](README
 ### Kern-Datenfluss
 
 ```
-Working Tree → make verify (port-lint · pytest · verify-pointers --strict · claim-lint)
+Working Tree → make verify (port-lint · pytest · verify-pointers · claim-lint · receipt-lint, alle strikt)
             → make status  (HMAC-Receipt → out/)
             → make snapshot (Snapshot-Manifest, --strict)
             → CI-Gates (.github/workflows) → Merge
@@ -309,9 +310,11 @@ Working Tree → make verify (port-lint · pytest · verify-pointers --strict ·
 
 ### CI (`.github/workflows/`)
 
-Kern-Pipelines: `deepjump-ci.yml` (Verify+Snapshot), `metatron-guard.yml` (PR-Fokus, G4),
-`ci-js-workspace.yml` (pnpm/Turbo), `ci-policy-lint.yml`, `security-audit.yml`, `sbom.yml`,
-`void-sync.yml`, `release.yml`. CI muss grün sein vor Merge (G6).
+Kern-Pipelines: `test.yml` (Pflicht-Check `All Tests Pass`; ruft `ci-python-runtime.yml` und
+`ci-js-workspace.yml` auf), `deepjump-ci.yml` (Verify+Snapshot), `ci-python-quality.yml`,
+`metatron-guard.yml` (PR-Fokus, G4), `ci-policy-lint.yml`, `security-audit.yml`, `sbom.yml`,
+`void-sync.yml`, `release.yml`. CI muss grün sein vor Merge (G6). Welche Checks einen Merge
+wirklich blockieren: `docs/ci/WORKFLOW_MAP.md`.
 
 ---
 

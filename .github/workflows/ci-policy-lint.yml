@@ -2,7 +2,7 @@ name: Policy Lint
 
 on:
   push:
-    branches: ["main", "claude/**"]
+    branches: ["main"]
   pull_request:
     branches: ["main"]
 
@@ -16,10 +16,14 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: JSON lint
         run: |
-          python -m json.tool policies/gate_policy_v1.json > /dev/null
+          for file in policies/*.json spec/*.json; do
+            echo "$file"
+            python -m json.tool "$file" > /dev/null
+          done

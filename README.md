@@ -71,7 +71,7 @@ make verify        # Kanonische Kernprüfung
 `make` nutzt `.venv` automatisch. Aktivieren (`source .venv/bin/activate`)
 musst du sie nur, wenn du `pytest` & Co. direkt aufrufen willst.
 
-`make verify` prüft Ports, Python-Tests, Pointer und Claims. Für die
+`make verify` prüft Ports, Python-Tests, Pointer, Claims und Receipts. Für die
 Governance- und JS/TS-Prüfungen gibt es `make verify-governance` und
 `make verify-js`; `make verify-all` kombiniert alle drei. Der Security-Audit
 läuft separat in GitHub Actions.
@@ -134,7 +134,7 @@ pnpm --filter entaengelment-ui dev
 
 ```mermaid
 flowchart TB
-  A["∆ Working Tree<br/>Änderungen / Edits"] --> MV["make verify<br/>(port-lint, pytest,<br/>verify-pointers --strict,<br/>claim-lint)"]
+  A["∆ Working Tree<br/>Änderungen / Edits"] --> MV["make verify<br/>(port-lint, pytest,<br/>verify-pointers --strict,<br/>claim-lint, receipt-lint)"]
   A --> MA["make all / make deepjump<br/>(verify + snapshot)"]
 
   MV --> OUTG["out/<br/>CI artifacts<br/>(gitignored)"]

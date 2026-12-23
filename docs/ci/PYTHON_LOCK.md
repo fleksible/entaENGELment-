@@ -55,10 +55,10 @@ the report, so a partial audit cannot pass as clean. The only way to accept a
 finding is an entry in `AUDIT_EXCEPTIONS` (`tools/python_lock.py`): bound to one
 package, version and advisory, with a reason and an expiry date. It requires
 that no fixed release exists and that the affected code is unreachable here, and
-it fails the audit once a fix ships, it expires or it no longer matches. `security-audit.yml` (PRs,
-`main`, weekly) and the `Security Scan` job in `ci.yml` run this command. Before
-2026-11-05 both only audited `requirements.txt`, which missed versions used
-only by other groups or older interpreters.
+it fails the audit once a fix ships, it expires or it no longer matches.
+`security-audit.yml` (PRs, `main`, weekly) runs this command. Before 2026-11-05
+CI only audited `requirements.txt`, which missed versions used only by other
+groups or older interpreters.
 
 Not covered: native libraries compiled into wheels (for example the image codecs
 inside Pillow or the BLAS library inside numpy). `pip-audit` sees a flaw there

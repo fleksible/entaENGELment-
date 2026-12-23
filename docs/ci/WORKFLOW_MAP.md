@@ -39,20 +39,41 @@ void-sync.yml:
 
 | Workflow file | Purpose | Permissions | Concurrency |
 |---------------|---------|-------------|-------------|
-| `.github/workflows/ci.yml` | Legacy/advisory CI plus non-PR verify/build/security/gate-policy jobs | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci.yml` | Main only, after merge: coverage upload and gate CLI validation; everything else it used to repeat lives in the workflows below | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-evidence-bundle.yml` | Policy/spec source snapshot with commit provenance, SHA-256 checksums and a 14-day CI artifact; DERIVED, no validation assertion | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/ci-js-workspace.yml` | JS/TS workspace membrane: frozen pnpm install plus Turbo typecheck/lint/test/build for UI/package changes | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci-js-workspace.yml` | JS/TS workspace membrane, called by `test.yml`: frozen pnpm install plus Turbo typecheck/lint/build/test on every PR and main | `contents: read` | literal `js-workspace-reusable-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-desktop.yml` | Build and extract the Linux AppImage, then check its actual payload, preload, renderer sandbox and navigation guards | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/ci-policy-lint.yml` | Policy JSON lint | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/ci-python-runtime.yml` | Complete core tests and dependency consistency on Python 3.11–3.14 for PRs and main, without quality-tool interpreter constraints | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/ci-smoke.yml` | Python smoke tests | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci-policy-lint.yml` | JSON syntax of every file in `policies/` and `spec/` | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci-python-runtime.yml` | Core tests with a 70 % coverage floor on Python 3.11–3.14 plus fresh-install reproducibility, called by `test.yml` | `contents: read` | literal `python-runtime-reusable-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci-smoke.yml` | Quick Python feedback on `claude/**` pushes before a PR exists; not a PR gate | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/deepjump-audit.reusable.yml` | Reusable DeepJump audit core; HMAC secret is step-scoped and missing keys fail trusted runs | `contents: read` | literal `deepjump-audit-reusable-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/deepjump-ci.yml` | DeepJump verify/lint plus separate reusable audit calls: PRs pass no secrets mapping; trusted events pass only `ENTA_HMAC_SECRET` | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/deepjump-ci.yml` | DeepJump verify/lint, receipt lint and governance drift, plus separate reusable audit calls: PRs pass no secrets mapping; trusted events pass only `ENTA_HMAC_SECRET` | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/metatron-guard.yml` | Blocking PR-body FOKUS/per-switch question guard; advisory commit-message check on branch pushes | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/release.yml` | Release gate and GitHub Release creation | top-level `contents: read`; `create-release` job: `contents: write` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/sbom.yml` | Fail-closed Python environment SBOM generation and artifact upload | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/test.yml` | JavaScript, Python, and UI build tests | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci-python-quality.yml` | Required check `Lint · Format · Types · SAST`: ruff, black, mypy and bandit | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/security-audit.yml` | `pnpm audit` (blocking on high) and `pip-audit` over all of `uv.lock`: on lockfile changes, weekly and on demand | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/test.yml` | Required aggregate `All Tests Pass`: Jest with coverage thresholds, FractalSense, the core Python matrix and the JS/TS workspace | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/void-sync.yml` | Scheduled VOID deadline monitoring and issue creation | `contents: read`, `issues: write` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+
+## What blocks a merge
+
+[FACT] Checked 2026-12-23: branch protection on `main` requires exactly these
+five checks. A layer outside them can be red while the PR stays mergeable.
+
+| Required check | Workflow | Covers |
+|----------------|----------|--------|
+| `All Tests Pass` | `test.yml` | Jest, FractalSense, core Python 3.11–3.14 with coverage floor, JS/TS workspace |
+| `Lint · Format · Types · SAST` | `ci-python-quality.yml` | ruff, black, mypy, bandit |
+| `Verify Pointers & Lint (blocking)` | `deepjump-ci.yml` | pointers, claims, ports, receipts, workflow posture, VOID drift |
+| `deepjump-audit / deepjump-audit` | `deepjump-audit.reusable.yml` | DeepJump verify, tests, snapshot |
+| `Check PR for FOKUS marker` | `metatron-guard.yml` | PR focus |
+
+Deliberately not required: `Security Audit` (a new advisory would block unrelated
+PRs), `SBOM Generation`, `Desktop AppImage` (path-filtered; a required check that
+never starts would stay pending) and `Policy Lint`. Look at them before merging.
+Add a new test layer to `needs` of `all-tests-pass`; a contract test rejects a job
+that is missing there.
 
 ## Maintenance rule
 
@@ -63,11 +84,10 @@ lock/export drift before syncing an explicit dependency group. Only the lock
 manager bootstrap is installed with pip; project/build/CI/SBOM dependencies
 come from the lock. Release and VOID monitoring also use the locked installer;
 their migration and bounded acceptance evidence are recorded in
-`docs/ci/PYTHON_LOCK.md`. The separate Dependabot lock/export completion gap
-remains tracked in #416. A green PR does not execute tag releases or scheduled
+`docs/ci/PYTHON_LOCK.md`, as is the Dependabot completion step tracked in #416. A green PR does not execute tag releases or scheduled
 issue creation.
 
-[FACT] All 25 checkout steps explicitly disable credential persistence. Existing
+[FACT] All 22 checkout steps explicitly disable credential persistence. Existing
 release and issue creation use their scoped action/API credentials; none of the
 reviewed workflow commands requires authenticated git writes after checkout.
 PR CI can validate checkout consumers, but does not exercise every scheduled or
@@ -81,7 +101,8 @@ Exceptions without a currently matching broad permission are rejected as stale.
 
 [FACT] `make workflow-posture-check` (`tools/workflow_posture_check.py`) verifies
 this contract locally. Every workflow must declare explicit `permissions` and
-`concurrency` with `cancel-in-progress: true`; broader top-level or job
+`concurrency` with `cancel-in-progress: true`, and every job that runs steps a
+`timeout-minutes` of at most 60; broader top-level or job
 permissions must be named here. External actions must use full commit SHAs.
 Checked-in composite actions are followed recursively so they cannot hide a
 mutable external reference. Executable shell bodies and the official

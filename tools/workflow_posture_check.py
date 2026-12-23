@@ -7,6 +7,8 @@ that each workflow keeps the CI/CD membrane contract:
 - a top-level ``permissions`` block is declared;
 - a top-level ``concurrency`` block is declared;
 - ``concurrency.cancel-in-progress`` is ``true``;
+- every job that runs steps sets ``timeout-minutes`` to at most 60, so a hung
+  job cannot run into GitHub's six-hour default;
 - any top-level or job-level permission broader than ``contents: read`` exactly
   matches a current machine-readable exception in ``docs/ci/WORKFLOW_MAP.md``;
 - external actions are pinned to full 40-character commit SHAs, including
@@ -47,6 +49,7 @@ CONTAINER_IMAGE_DIGEST = re.compile(r"^[^@\s]+@sha256:[0-9a-fA-F]{64}$")
 NAMED_SECRET_REFERENCE = re.compile(
     r"""^\$\{\{\s*secrets(?:\.[A-Za-z0-9_]+|\[['"][A-Za-z0-9_]+['"]\])\s*\}\}$"""
 )
+MAX_JOB_TIMEOUT_MINUTES = 60
 PERMISSION_CONTRACT = re.compile(
     r"<!-- workflow-posture-permissions\n(?P<yaml>.*?)\n-->",
     re.DOTALL,
@@ -404,6 +407,13 @@ def check_workflow(path: Path, permission_contract: dict[str, Any]) -> list[str]
         for job_name, job in jobs.items():
             if not isinstance(job, dict):
                 continue
+            if "uses" not in job:  # GitHub allows no timeout on reusable calls
+                timeout = job.get("timeout-minutes")
+                if type(timeout) is not int or not 0 < timeout <= MAX_JOB_TIMEOUT_MINUTES:
+                    problems.append(
+                        f"job {job_name!r} needs 'timeout-minutes' between 1 and "
+                        f"{MAX_JOB_TIMEOUT_MINUTES}"
+                    )
             job_permissions = job.get("permissions")
             if job_permissions is not None and not is_minimal_permissions(job_permissions):
                 if not permission_is_documented(
