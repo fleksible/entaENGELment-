@@ -1,66 +1,59 @@
-# RC Preflight — v0.1.0-rc1
+# RC-Checkliste — v0.1.0-rc1
 
-Status: Draft checklist for first reproducible release candidate path.  
-Scope: Preparation only (no tag creation, no release trigger).
+**Stand:** 2026-12-23, geprüft an `main` bei `ce38f2e`
+**Nachweis:** [RC_PREFLIGHT_v0.1.0-rc1_2026-12-23](evidence/RC_PREFLIGHT_v0.1.0-rc1_2026-12-23.md)
+**Ablauf und Prüfanleitung:** [RELEASE_PROCESS](../governance/RELEASE_PROCESS.md)
 
-## Ziel
+Technisch ist der Kandidat bereit. Offen sind Entscheidungen des Maintainers und der Tag selbst.
+Diese Datei setzt keinen Tag und erteilt keine Freigabe.
 
-Einen klar nachvollziehbaren `v0.1.0-rc1`-Kandidaten vorbereiten, sodass ein späteres Tagging (`v0.1.0-rc1`) deterministisch durch die vorhandene Release-Pipeline läuft.
+**Umfang:** der gesamte Stand von `main` am Tag. Es ist die erste Veröffentlichung überhaupt.
 
-## RC-Scope (konservativ)
+## 1. Technisch erledigt
 
-- Nur bereits integrierte, verifizierte Änderungen aus `main` seit dem zuletzt bestätigten Release-Tag (falls vorhanden).
-- Keine neue Release-Automatisierung.
-- Keine Verhaltensänderung im Release-Workflow.
-- Dokumentations- und Nachvollziehbarkeits-Verbesserungen sind erlaubt.
+- [x] `CHANGELOG.md` hat einen Abschnitt `0.1.0-rc1` mit bekannten Grenzen.
+- [x] `README.md` verweist auf Release-Ablauf und Checkliste.
+- [x] Alle sieben Release-Gates bestehen in einem frischen Klon; CI auf `main` ist grün.
+- [x] 4 fehlende optionale `out/*`-Pointer sind für den RC unkritisch: Die Dateien entstehen erst
+  beim Lauf.
+- [x] Quellarchiv und SBOM lassen sich bauen. Im Archiv wurden keine Geheimnisse gefunden.
+- [x] `-rc` im Tag kennzeichnet das Release als Vorabversion.
 
-## Preflight-Checkliste
+## 2. Vor dem Tag: Entscheidungen des Maintainers
 
-### A) Inhalt & Dokumentation
-- [x] `CHANGELOG.md` unter `Unreleased` enthält einen klaren RC-Hinweis und die erwarteten Punkte für `v0.1.0-rc1`.
-- [ ] `README.md` verweist auf den Release-Prozess bzw. dieses RC-Preflight-Dokument.
-- [x] Offene Risiken/Unsicherheiten für den RC sind benannt (keine impliziten Annahmen).
+- [ ] ☐ **Lizenz:** Diese Version erscheint unter Apache-2.0. Wer sie erhält, behält diese Rechte,
+  auch wenn das Projekt später wechselt. `LICENSE_REVIEW.md` hält einen Wechsel offen. Ist
+  Apache-2.0 für diesen Stand in Ordnung?
+- [ ] ☐ **Bekannte Grenzen:** Passt die Liste im Changelog, besonders zu den Beispielwerten für
+  H, DMI und PHI?
+- [ ] ☐ **„Immutable releases“** in den Repo-Einstellungen einschalten.
+- [ ] ☐ **Empfohlen:** Secret Scanning und Push Protection einschalten.
 
-### B) Technische Release-Gates (lokal prüfbar)
-- [x] `python3 tools/verify_pointers.py --strict` — WARN: core pointers valid; 4 optional `out/*` artifacts missing.
-- [x] `python3 tools/claim_lint.py --scope index,spec,receipts,tools`
-- [x] `python3 tools/port_lint.py`
-- [x] `for f in receipts/*.json; do python3 tools/receipt_lint.py "$f"; done`
-- [x] `pytest tests/ -x --tb=short`
-- [x] `grep -r "return 0.5" src/core/` liefert keine Stub-Metriken.
-- [x] `VOIDMAP.yml` enthält keine ownerlosen `OPEN`/`IN_PROGRESS`-VOIDs.
+## 3. Tag setzen
 
-### C) Workflow-Readiness
-- [x] `.github/workflows/release.yml` bleibt tag-getrieben (`v*.*.*`) und unverändert bzgl. RC-Logik.
-- [x] RC-Tag-Konvention bestätigt: `v0.1.0-rc1` (führt zu `prerelease=true` wegen `-rc` im Tag).
-- [ ] Keine lokalen Änderungen mehr offen, die nicht in den RC sollen.
+- [ ] ☐ CI auf dem gewählten Commit ist vollständig grün.
+- [ ] ☐ Tag auf genau diesen Commit setzen:
 
-## Evidence Snapshot — 2026-05-18
+```sh
+git fetch origin main
+git tag -a v0.1.0-rc1 <COMMIT> -m "EntaENGELment v0.1.0-rc1"
+git push origin v0.1.0-rc1
+```
 
-Evidence file: [`docs/release/evidence/RC_PREFLIGHT_v0.1.0-rc1_2026-05-18.md`](evidence/RC_PREFLIGHT_v0.1.0-rc1_2026-05-18.md)
+Ab dem Job `Attest release files` gibt es einen dauerhaften öffentlichen Eintrag.
 
-Summary:
+## 4. Entwurf prüfen und veröffentlichen
 
-- Technical gates completed with PASS except `verify_pointers --strict`, which is PASS/WARN: all core pointers are valid, but 4 optional `out/*` artifacts are missing.
-- `CHANGELOG.md` already contains an `Unreleased` / `Release Prep` entry for this RC preflight path.
-- Release workflow remains tag-triggered and treats `-rc` tags as prereleases.
-- No tag, release trigger, workflow edit, UI/dependency edit, or `data/receipts/` change is part of this evidence pass.
+- [ ] ☐ Der Entwurf ist als Vorabversion markiert und enthält drei Dateien: Archiv, SBOM, Bundle.
+- [ ] ☐ Archiv und SBOM bestehen `gh attestation verify` **vor** dem Veröffentlichen.
+- [ ] ☐ Release-Notizen gelesen, dann von Hand veröffentlicht.
+- [ ] ☐ `gh release verify v0.1.0-rc1` besteht.
+- [ ] ☐ Ergebnis als neuer Nachweis unter `docs/release/evidence/` festgehalten.
 
-Open items before an actual RC tag:
+## Wenn etwas schiefgeht
 
-- README does not yet explicitly link the release process or this RC preflight document.
-- `git status --short` was not captured as a dedicated evidence gate, so local clean-state remains unchecked in this snapshot.
-- The pointer WARN should remain visible unless the optional `out/*` artifacts are generated or deliberately accepted as non-blocking for RC.
-
-## Explizite Nicht-Ziele in diesem Schritt
-
-- Kein `git tag ...`
-- Kein `git push --tags`
-- Keine GitHub Release-Erstellung
-- Kein Eingriff in Gate- oder Release-Workflow-Logik
-
-## Mögliche Blocker vor echtem RC-Tag
-
-- Fehlende oder unvollständige Changelog-Einträge für RC-relevante Änderungen.
-- Nicht-grüne Gate-Checks (lokal oder CI).
-- Unklare Scope-Abgrenzung zwischen bestätigter Baseline und `v0.1.0-rc1`.
+| Lage | Vorgehen |
+|---|---|
+| Fehler vor `Attest release files` | Tag löschen, beheben, denselben Tag neu setzen |
+| Fehler danach, noch nicht veröffentlicht | Entwurf verwerfen, beheben, mit `v0.1.0-rc2` weiter |
+| Fehler nach dem Veröffentlichen | Release stehen lassen, in den Notizen darauf hinweisen, `v0.1.0-rc2` |
