@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
@@ -92,5 +94,39 @@ describe('Electron packaging glob compatibility', () => {
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
+  });
+
+  test('app-builder-lib round-trips Info.plist data with the fixed plist', () => {
+    const appBuilderLib = resolveDependency(
+      require.resolve('electron-builder'),
+      'app-builder-lib'
+    );
+    const plistUtil = path.join(path.dirname(appBuilderLib), 'util', 'plist.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enta-plist-'));
+    try {
+      const script = `
+        const assert = require('node:assert/strict');
+        const { savePlistFile, parsePlistFile } = require(process.argv[1]);
+        const data = {
+          CFBundleName: 'Enta <&> Ü',
+          Flags: [true, false],
+          Nested: { Version: 3 },
+        };
+        savePlistFile(process.argv[2], data)
+          .then(() => parsePlistFile(process.argv[2]))
+          .then(parsed => assert.deepEqual(parsed, data))
+          .catch(error => { console.error(error); process.exit(1); });
+      `;
+      const result = spawnSync(
+        process.execPath,
+        ['--eval', script, plistUtil, path.join(dir, 'Info.plist')],
+        { encoding: 'utf8' }
+      );
+
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

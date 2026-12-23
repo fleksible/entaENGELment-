@@ -1,9 +1,10 @@
 name: CI Pipeline - entaENGELment Framework
 
+# Post-merge only: coverage upload and the gate CLI. Tests on all interpreters,
+# lint/types/SAST and the dependency audit live in test.yml, ci-python-quality.yml
+# and security-audit.yml; this workflow used to repeat all of them.
 on:
   push:
-    branches: ["main", "claude/**"]
-  pull_request:
     branches: ["main"]
   workflow_dispatch:
 
@@ -15,95 +16,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pr-advisory:
-    name: PR Advisory Gate
-    if: github.event_name == 'pull_request'
+  coverage:
+    name: Coverage Upload
     runs-on: ubuntu-latest
-    steps:
-      - name: Explain PR gate split
-        run: |
-          echo "Legacy full CI is advisory on pull requests."
-          echo "Blocking pull-request coverage is handled by the dedicated Tests, Smoke, Policy, Metatron, and DeepJump workflows."
-
-  verify:
-    name: Verify (Lint & Type Check)
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12"]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: 'pip'
-      - name: Install dependencies
-        uses: ./.github/actions/python-locked
-        with:
-          group: dev
-      - name: Lint with ruff
-        run: ruff check src/ tools/ tests/
-      - name: Format check with black
-        run: black --check src/ tools/ tests/
-      - name: Type check with mypy
-        run: mypy src/ tools/
-
-  build:
-    name: Build (Test & Coverage)
-    if: github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: 'pip'
-      - name: Install dependencies
-        uses: ./.github/actions/python-locked
-        with:
-          group: test
-      - name: Run unit tests
-        run: pytest tests/unit/ -v --tb=short
-      - name: Run integration tests
-        run: pytest tests/integration/ -v --tb=short
-      - name: Run ethics tests
-        run: pytest tests/ethics/ -v --tb=short
-      - name: Run all tests with coverage
-        run: pytest --cov --cov-report=xml --cov-report=term
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-${{ matrix.python-version }}
-        continue-on-error: true
-      - name: Check minimal overall coverage baseline
-        run: coverage report --fail-under=50
-
-  security:
-    name: Security Scan
-    if: github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -112,22 +32,26 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/python-locked
         with:
-          group: audit
-      - name: Run bandit security linter
-        run: bandit -c .bandit.yaml -r src/ tools/ -f json -o bandit-report.json
-      - name: Check dependencies for vulnerabilities (pip-audit, full uv.lock)
-        run: python tools/python_lock.py audit
+          group: test
+      - name: Measure coverage
+        run: pytest --cov --cov-report=xml --cov-report=term
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          flags: unittests
+          name: codecov-3.11
+        continue-on-error: true
 
   gate-policy:
     name: Gate Policy Validation
-    if: github.event_name != 'pull_request'
-    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -141,12 +65,3 @@ jobs:
         run: python tools/mzm/gate_toggle.py 0.5 true true 1.0 true | grep "GateOpen=false"
       - name: Validate gate closes without consent
         run: python tools/mzm/gate_toggle.py 0.9 false true 1.0 true | grep "GateOpen=false"
-
-  all-checks-passed:
-    name: All Checks Passed
-    if: github.event_name != 'pull_request' && success()
-    needs: [verify, build, security, gate-policy]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Success
-        run: echo "All CI checks passed successfully."

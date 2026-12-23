@@ -1,43 +1,25 @@
 name: CI — JS/TS Workspace
 
-# Runs the Turborepo pipeline (typecheck, lint, build, test) for the JS/TS membrane.
-# Independent of the Python CI workflows. The `paths` filter covers the whole
-# workspace membrane so changes to the wiring (lockfile, workspace globs, turbo
-# config, shared tsconfig) can never bypass this job.
+# Runs the Turborepo pipeline (typecheck, lint, build, test) for the JS/TS
+# membrane. Called by test.yml without a path filter, so a red pipeline fails the
+# required "All Tests Pass" check; before 2026-12-23 it was not required and a PR
+# could merge with it red.
 on:
-  push:
-    paths:
-      - "ui-app/**"
-      - "packages/**"
-      - "pnpm-workspace.yaml"
-      - "pnpm-lock.yaml"
-      - "patches/**"
-      - "package.json"
-      - "turbo.json"
-      - "tsconfig.base.json"
-      - ".github/workflows/ci-js-workspace.yml"
-  pull_request:
-    paths:
-      - "ui-app/**"
-      - "packages/**"
-      - "pnpm-workspace.yaml"
-      - "pnpm-lock.yaml"
-      - "patches/**"
-      - "package.json"
-      - "turbo.json"
-      - "tsconfig.base.json"
-      - ".github/workflows/ci-js-workspace.yml"
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Literal prefix: see ci-python-runtime.yml.
+  group: js-workspace-reusable-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   workspace:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       TURBO_TELEMETRY_DISABLED: "1"

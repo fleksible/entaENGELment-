@@ -2,15 +2,22 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { TextDecoder, TextEncoder } = require('node:util');
-
-// tar 8 expects Node's text codecs, which the Jest jsdom globals omit.
-globalThis.TextDecoder ??= TextDecoder;
-globalThis.TextEncoder ??= TextEncoder;
 
 const builder = require.resolve('electron-builder');
 const appBuilder = require.resolve('app-builder-lib', { paths: [path.dirname(builder)] });
-const { generateAppRunScript } = require(path.join(path.dirname(appBuilder), 'targets/appimage/appImageUtil.js'));
+const appImageUtil = path.join(path.dirname(appBuilder), 'targets/appimage/appImageUtil.js');
+
+// Generate the launcher in plain Node, as electron-builder itself does. Jest's
+// module sandbox cannot require() ESM-only dependencies (plist >= 5) before
+// Node 24.9, and it would hide Node globals the packager relies on.
+function generateAppRunScript(options) {
+  const result = spawnSync(process.execPath, ['--eval', `
+    const { generateAppRunScript } = require(process.argv[1]);
+    process.stdout.write(generateAppRunScript(JSON.parse(process.argv[2])));
+  `, appImageUtil, JSON.stringify(options)], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`AppRun generation failed: ${result.stderr}`);
+  return result.stdout;
+}
 
 describe('AppImage launcher preserves the renderer sandbox', () => {
   test.each([1, 127])('failed namespace probe (%i) never adds --no-sandbox', code => {

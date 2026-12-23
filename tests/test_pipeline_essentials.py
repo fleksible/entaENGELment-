@@ -26,9 +26,12 @@ def test_build_report_lists_all_essentials(tmp_path: Path) -> None:
     workflows = tmp_path / ".github" / "workflows"
     workflows.mkdir(parents=True)
     (workflows / "release.yml").write_text("tools/receipt_lint.py", encoding="utf-8")
-    (workflows / "ci.yml").write_text(
-        "pip-audit\nactions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10",
-        encoding="utf-8",
+    (workflows / "security-audit.yml").write_text(
+        "pnpm audit\npython tools/python_lock.py audit", encoding="utf-8"
+    )
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "workflow_posture_check.py").write_text(
+        "external action is not pinned to a full commit SHA", encoding="utf-8"
     )
     (workflows / "ci-js-workspace.yml").write_text(
         "node-version: 22\npnpm install --frozen-lockfile\npnpm turbo run typecheck lint build",
@@ -57,3 +60,7 @@ def test_missing_essential_is_reported_open(tmp_path: Path) -> None:
 
     assert "ESS-001 | OPEN" in report
     assert "missing:" in report
+
+
+def test_repository_covers_every_essential() -> None:
+    assert "| OPEN |" not in pe.build_report(pe.get_repo_root())

@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Metatron pre-protocol amnesty documentation (P1-B)
 
 ### Changed
+- CI (2026-12-23): the required check `All Tests Pass` now also covers the core Python matrix
+  (3.11–3.14, 70 % coverage floor) and the JS/TS workspace; duplicate test runs removed; every
+  job has a timeout, enforced by the workflow posture check.
+- `make verify` runs `claim-lint` in strict mode and `receipt-lint`, as CI does. The governance
+  drift checks now run in the required DeepJump job.
+- uv: `required-version` is a lower bound so Dependabot can resolve (#416); CI and
+  `make install-dev` still use exactly 0.12.18.
 - `make demo` reports "UNSIGNED … signature not verified" when no `ENTA_HMAC_SECRET`/`CI_SECRET`
   is set instead of claiming a verified receipt (B8, checkup 2026-10-28).
 - Documentation: module claims in `src/README.md` separate implementation from empirical meaning
@@ -37,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VOID-012/013 reset to IN_PROGRESS (honest DRAFT status) (P1-A)
 
 ### Fixed
+- Desktop package contains only its runtime files. Before, electron-builder packed the whole
+  working directory, including git-ignored private data under `out/`. No package was released.
+- `receipt_lint` checks JSON receipts in directories and fails on a directory without receipts
+  instead of passing unchecked.
+- Open JS advisories (plist, parse5, minimatch, glob, semver) closed; Pillow GHSA-rr9w-vmjp-9cg9
+  accepted until 2027-01-31 because no fix exists and no code here reaches it.
 - Fail-closed fixes from `docs/audit/2026-10-28_repo_checkup.md` (behaviour changes):
   - B1: MZM gate blocks non-finite or non-real `phi`/`m_norm_l2` (`BLOCK_PHI_BELOW_MIN`,
     `BLOCK_M_NORM_INVALID`) and accepts only bool `True` for its boolean constraints; the

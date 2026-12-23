@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +29,39 @@ EXPORTS = {
 HEADER = f"# Generated from uv.lock by uv {UV_VERSION}; run python tools/python_lock.py export.\n"
 GROUPS = ("runtime", "test", "dev", "fractalsense", "audit", "sbom", "build")
 COMMANDS = ("check", "export", "sync", "inventory", "verify-sbom", "audit")
+
+
+@dataclass(frozen=True)
+class AuditException:
+    """One advisory accepted for one locked version until a fixed date.
+
+    Same bar as auditConfig in pnpm-workspace.yaml: no fixed release exists and
+    the affected code is not reachable from this repository. The entry stops
+    working once a fix is published, the locked version changes or it expires,
+    and an entry that matches nothing fails the audit until it is removed.
+    """
+
+    package: str
+    version: str
+    advisory: str
+    expires: date
+    reason: str
+
+
+AUDIT_EXCEPTIONS: tuple[AuditException, ...] = (
+    AuditException(
+        package="pillow",
+        version="13.0.0",
+        advisory="GHSA-rr9w-vmjp-9cg9",
+        expires=date(2027, 1, 31),
+        reason=(
+            "Crash (no code execution) only in ImageMath divide/modulo by -1 on an "
+            "untrusted mode-I image. Pillow is locked solely as a matplotlib "
+            "dependency of the fractalsense group; no file here imports PIL or "
+            "ImageMath. Checked 2026-12-23: 13.0.0 is the latest release, no fix."
+        ),
+    ),
+)
 
 
 def canonical_name(name: str) -> str:
@@ -192,17 +227,25 @@ def verify_sbom(bom: dict, receipt: dict, installed: dict, digest: str) -> None:
         )
 
 
-def audit_problems(report: dict, expected: set[tuple[str, str]]) -> list[str]:
+def audit_problems(
+    report: dict,
+    expected: set[tuple[str, str]],
+    exceptions: tuple[AuditException, ...] = (),
+    today: date | None = None,
+) -> list[str]:
     """Return every reason the pip-audit report fails; an empty list means clean.
 
-    Fails closed: skipped packages, missing report entries and known
-    vulnerabilities all count, so a partial audit can never pass as clean.
+    Fails closed: skipped packages, missing report entries, known
+    vulnerabilities and unused, expired or fixable exceptions all count, so a
+    partial audit can never pass as clean.
     """
+    today = today or date.today()
     deps = report.get("dependencies") if isinstance(report, dict) else None
     if not isinstance(deps, list):
         return ["pip-audit report has no dependency list"]
     problems = []
     audited = set()
+    used = set()
     for dep in deps:
         if not isinstance(dep, dict):
             problems.append("pip-audit report has a malformed dependency entry")
@@ -214,8 +257,30 @@ def audit_problems(report: dict, expected: set[tuple[str, str]]) -> list[str]:
             continue
         audited.add((name, version))
         for vuln in dep.get("vulns") or []:
+            ids = {vuln.get("id"), *(vuln.get("aliases") or [])}
             fixes = ", ".join(vuln.get("fix_versions") or []) or "none published"
-            problems.append(f"{name}=={version}: {vuln.get('id')} (fixed in: {fixes})")
+            finding = f"{name}=={version}: {vuln.get('id')} (fixed in: {fixes})"
+            match = next(
+                (
+                    e
+                    for e in exceptions
+                    if (e.package, e.version) == (name, version) and e.advisory in ids
+                ),
+                None,
+            )
+            if match is None:
+                problems.append(finding)
+                continue
+            used.add(match)
+            if vuln.get("fix_versions"):
+                problems.append(f"{finding}; exception void, a fix is published")
+            elif today > match.expires:
+                problems.append(f"{finding}; exception expired {match.expires}, review it")
+    problems.extend(
+        f"unused audit exception, remove it: {e.package}=={e.version} {e.advisory}"
+        for e in exceptions
+        if e not in used
+    )
     missing = sorted(expected - audited)
     if missing:
         problems.append("not audited: " + ", ".join(f"{n}=={v}" for n, v in missing))
@@ -272,15 +337,26 @@ def audit() -> None:
         )
         if not report_path.is_file():
             raise ValueError(f"pip-audit wrote no report (exit {result.returncode})")
-        problems = audit_problems(json.loads(report_path.read_text(encoding="utf-8")), expected)
+        problems = audit_problems(
+            json.loads(report_path.read_text(encoding="utf-8")), expected, AUDIT_EXCEPTIONS
+        )
     if problems:
         raise ValueError(
             f"{len(problems)} audit finding(s) in {len(expected)} locked packages:\n  "
             + "\n  ".join(problems)
         )
-    if result.returncode != 0:
+    # pip-audit exits 1 when it reports any vulnerability, including accepted ones.
+    if result.returncode != (1 if AUDIT_EXCEPTIONS else 0):
         raise ValueError(f"pip-audit exited {result.returncode} without a reported finding")
-    print(f"PASS: all {len(expected)} locked package versions audited, no known vulnerabilities")
+    for item in AUDIT_EXCEPTIONS:
+        print(
+            f"ACCEPTED until {item.expires}: {item.package}=={item.version} "
+            f"{item.advisory} - {item.reason}"
+        )
+    print(
+        f"PASS: all {len(expected)} locked package versions audited, "
+        f"{len(AUDIT_EXCEPTIONS)} accepted finding(s), no others"
+    )
 
 
 def main() -> int:

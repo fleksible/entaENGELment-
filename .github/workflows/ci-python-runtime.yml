@@ -1,26 +1,25 @@
 name: Python Runtime Matrix
 
-# Test supported runtime interpreters on PRs as well as main. The legacy full
-# CI is advisory on PRs, so a Python 3.11 install failure could otherwise first
-# appear after merge. Keep format/type/security tools in the quality workflow.
+# Core tests on every supported interpreter. Called by test.yml, so a red leg
+# fails the required "All Tests Pass" check on pull requests and on main.
 on:
-  push:
-    branches: ["main", "claude/**"]
-  pull_request:
-    branches: ["main"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Literal prefix: inside a called workflow github.workflow names the caller,
+  # and sharing its group would cancel the calling run.
+  group: python-runtime-reusable-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   runtime-tests:
     name: Runtime tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -42,11 +41,16 @@ jobs:
         with:
           group: test
       - name: Test supported runtime
-        run: python -m pytest tests/ -v --tb=short
+        run: python -m pytest tests/ -v --tb=short --cov --cov-report=term
+      - name: Enforce coverage floor
+        # Measured 76 % on 2026-12-23. Raise it with new tests, never lower it
+        # without a coverage review.
+        run: coverage report --fail-under=70 --format=total
 
   reproducibility:
     name: Fresh locked environment reproducibility
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

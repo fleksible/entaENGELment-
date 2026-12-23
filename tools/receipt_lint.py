@@ -10,7 +10,8 @@ Why:
 - Receipts are DRAFT, so we canonicalize now and enforce via CI.
 
 Rules (strict):
-- Reject duplicate keys anywhere in YAML.
+- Reject duplicate keys anywhere in a YAML or JSON receipt.
+- A directory without any receipt file fails instead of passing unchecked.
 - For any `evidence_ref` string, disallow legacy ".json:" notation (use JSON pointer ".json#/..." instead).
 """
 
@@ -49,14 +50,13 @@ class NoDuplicateSafeLoader(yaml.SafeLoader):
         return mapping
 
 
-def iter_yaml_files(path: Path) -> Iterator[Path]:
+def iter_receipt_files(path: Path) -> Iterator[Path]:
+    """Yield receipt files; JSON is a YAML subset, so one loader covers both."""
     if path.is_file():
         yield path
         return
-    for p in sorted(path.rglob("*.yml")):
-        yield p
-    for p in sorted(path.rglob("*.yaml")):
-        yield p
+    for pattern in ("*.yml", "*.yaml", "*.json"):
+        yield from sorted(path.rglob(pattern))
 
 
 def find_evidence_refs(obj: Any) -> Iterator[str]:
@@ -118,13 +118,18 @@ def main() -> int:
     args = ap.parse_args()
 
     all_errors: list[str] = []
+    checked = 0
     for raw in args.path:
         p = Path(raw)
         if not p.exists():
             all_errors.append(f"{p}: path does not exist")
             continue
-        for yf in iter_yaml_files(p):
-            all_errors.extend(lint_file(yf, strict=args.strict))
+        files = list(iter_receipt_files(p))
+        if not files:
+            all_errors.append(f"{p}: no receipt files found")
+        checked += len(files)
+        for receipt in files:
+            all_errors.extend(lint_file(receipt, strict=args.strict))
 
     if all_errors:
         print("=== RECEIPT LINT: FAIL ===")
@@ -132,7 +137,7 @@ def main() -> int:
             print(f"- {e}")
         return 1
 
-    print("=== RECEIPT LINT: PASS ===")
+    print(f"=== RECEIPT LINT: PASS ({checked} files) ===")
     return 0
 
 

@@ -19,7 +19,7 @@ VENV_PY = $(if $(VIRTUAL_ENV),,$(shell test -x $(VENV)/bin/python && echo $(VENV
 PYRUN = $(if $(VENV_PY),$(VENV_PY) -m,)
 TOOLPY = $(or $(VENV_PY),$(PY))
 
-.PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify demo erk-drill erk-intake
+.PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint receipt-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify demo erk-drill erk-intake
 
 help:
 	@echo "entaENGELment Framework - Development Commands"
@@ -46,13 +46,14 @@ help:
 	@echo "  make gate-test       Test gate toggle functionality"
 	@echo ""
 	@echo "DeepJump Protocol v1.2:"
-	@echo "  make verify          Phase 1: Core verify (ports, tests, pointers, claims)"
+	@echo "  make verify          Phase 1: Core verify (ports, tests, pointers, claims, receipts)"
 	@echo "  make verify-core     Same core membrane as make verify, without status/snapshot"
 	@echo "  make verify-governance Check workflow posture and VOID backlog drift"
 	@echo "  make verify-js       Check JS/TS workspace with frozen pnpm lockfile + Turbo"
 	@echo "  make verify-all      Run core + governance + JS/TS verifier layers"
 	@echo "  make verify-pointers Check for dead pointers in index/modules"
 	@echo "  make claim-lint      Detect untagged claims in core artefacts"
+	@echo "  make receipt-lint    Reject duplicate keys and legacy refs in receipts"
 	@echo "  make status          Phase 2: Emit HMAC status (use status_emit.py for receipts)"
 	@echo "  make snapshot        Phase 3: Generate snapshot manifest"
 	@echo "  make all             Core verify + tests + snapshot (without status)"
@@ -181,8 +182,8 @@ verify: verify-core
 	@echo "  make verify-js          # ui-app / packages / pnpm workspace"
 	@echo ""
 
-verify-core: port-lint test verify-pointers claim-lint
-	@echo "✅ Core: ports, tests, pointers, and claims checked"
+verify-core: port-lint test verify-pointers claim-lint receipt-lint
+	@echo "✅ Core: ports, tests, pointers, claims, and receipts checked"
 
 verify-governance: workflow-posture-check voids-backlog-check voidmap-ui-drift-check
 	@echo "✅ Governance membrane checked"
@@ -206,7 +207,11 @@ verify-pointers:
 
 claim-lint:
 	@echo "=== CLAIM LINT ==="
-	@$(TOOLPY) tools/claim_lint.py --scope index,spec,receipts,tools
+	@$(TOOLPY) tools/claim_lint.py --scope index,spec,receipts,tools --strict
+
+receipt-lint:
+	@echo "=== RECEIPT LINT ==="
+	@$(TOOLPY) tools/receipt_lint.py --strict ark/p4/receipts receipts data/receipts
 
 # Docs generator: regenerate docs/voids_backlog.md from VOIDMAP.yml.
 # Not wired into `verify` — opt-in. Use `voids-backlog-check` for drift detection.

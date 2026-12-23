@@ -68,15 +68,15 @@ CHECKS: tuple[EssentialCheck, ...] = (
     EssentialCheck(
         id="ESS-007",
         title="Dependency vulnerability scan",
-        path=".github/workflows/ci.yml",
-        needles=("pip-audit",),
-        recommendation="Mirror a lightweight dependency audit target locally for release prep.",
+        path=".github/workflows/security-audit.yml",
+        needles=("tools/python_lock.py audit", "pnpm audit"),
+        recommendation="Keep both audits on lockfile changes and on the weekly schedule.",
     ),
     EssentialCheck(
         id="ESS-008",
         title="Pinned GitHub Actions",
-        path=".github/workflows/ci.yml",
-        needles=("actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10",),
+        path="tools/workflow_posture_check.py",
+        needles=("external action is not pinned to a full commit SHA",),
         recommendation="Keep action SHAs pinned and rotate them through reviewable dependency PRs.",
     ),
     EssentialCheck(

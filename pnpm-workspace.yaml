@@ -24,19 +24,14 @@ overrides:
   "form-data@>=4.0.0 <4.0.6": ">=4.0.6"
   "postcss@<8.5.23": "8.5.23"
   "js-yaml@<=4.1.1": ">=4.2.0"
-  "app-builder-lib@26.15.3>js-yaml": "5.4.3"
   "@istanbuljs/load-nyc-config@1.1.0>js-yaml": "5.4.3"
   "@eslint/eslintrc@3.3.5>js-yaml": "5.4.3"
-  "builder-util@26.15.3>js-yaml": "5.4.3"
-  "dmg-builder@26.15.3>js-yaml": "5.4.3"
   "undici@<6.29.1": "6.29.1"
   "undici@>=7.0.0 <7.30.1": "7.30.1"
   "brace-expansion@<1.1.16": "^1.1.16"
   "brace-expansion@>=2.0.0 <2.1.2": "^2.1.2"
   "minimatch@3.1.5>brace-expansion": "5.0.12"
   "minimatch@5.1.9>brace-expansion": "5.0.12"
-  "minimatch@9.0.9>brace-expansion": "5.0.12"
-  "minimatch@10.2.5>brace-expansion": "5.0.12"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
   "sharp@<0.35.5": "0.35.5"
   "tar@<8.0.2": "8.0.2"
@@ -48,6 +43,16 @@ overrides:
   "baseline-browser-mapping@>=2.0.0 <2.11.0": "2.11.0"
   "source-map-js@>=1.0.0 <1.2.2": "1.2.2"
   "http-cache-semantics@<4.3.0": "4.3.0"
+  # 2026-12-23: electron-builder 26.18.0 and jest 30.5.2 are the latest stable
+  # releases and still request the vulnerable ranges below. plist >= 5 and
+  # parse5 >= 8 are ESM-only; their CommonJS consumers rely on Node's native
+  # require(esm), which the engines range in package.json guarantees. Drop each
+  # line once its consumer asks for a fixed version itself.
+  "minimatch@>=7.0.0 <11.0.10": "11.0.10"
+  "glob@>=9.0.0 <14.0.6": "14.0.6"
+  "semver@>=7.0.0 <7.8.6": "7.8.6"
+  "plist@<5.0.1": "5.0.1"
+  "parse5@>=7.0.0 <8.1.1": "8.1.1"
 
 # brace-expansion v5 drops the callable CommonJS and default ESM shapes expected
 # by older minimatch majors in electron-builder. Keep the named v5 API and
