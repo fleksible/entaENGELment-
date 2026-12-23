@@ -7,16 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Release Prep
-- Added a concrete RC preflight checklist for `v0.1.0-rc1` in `docs/release/RC_PRECHECK_v0.1.0-rc1.md`.
-- Clarified release process documentation for RC tags (`-rc`) and pre-release behavior.
-- Release workflow builds a source archive and the Python SBOM, attests both through GitHub and
-  attaches them to the draft release. Not run yet: no version tag exists. `INBOX/` and
-  `NICHTRAUM/` are left out of source archives (`.gitattributes`). See
-  `docs/governance/RELEASE_PROCESS.md`.
+## [0.1.0-rc1]
+
+First release candidate, dated by its tag. No earlier version was tagged or published. The entries
+cover the changes since the baseline of 2026-02-15 below; routine dependency updates are left out.
+
+### Known limits
+- Research software, not for production use. 11 VOIDs are open or in progress (`VOIDMAP.yml`).
+- Resonance metrics are model proxies on toy data (`SIMULATION_PROXY`), not empirical evidence.
+- The DeepJump status signed in CI carries fixed example values for H, DMI and PHI. Only its
+  `STATUS=PASS` reflects a run. HMAC receipts can be checked only by holders of the secret.
+- A Hessian passed as a bare matrix, or with a false error bound, can still be misclassified
+  (B9, `docs/annex/STABILITY_NUMERICS_v0_1.md`).
+- One JS and one Python advisory without a fix are accepted with reasons (`pnpm-workspace.yaml`,
+  `tools/python_lock.py`).
+- Package metadata says `0.1.0`, the target version, not `0.1.0-rc1`. The desktop AppImage is
+  built and started in CI but not published.
+
+### Breaking
+- Python 3.11 or newer is required (#458); CI tests 3.11 to 3.14.
+- Several gates now block invalid input they used to accept; see "Fail-closed fixes" below.
+
+### Release
+- Release workflow (INF-4): seven gates, then a source archive and the Python SBOM, a GitHub
+  attestation of both and a **draft** release. The first tag is also the first real run of the
+  signing part. How to release and verify: `docs/governance/RELEASE_PROCESS.md`.
+- `INBOX/` and `NICHTRAUM/` are left out of source archives (`.gitattributes`).
+- RC checklist: `docs/release/RC_PRECHECK_v0.1.0-rc1.md`.
 
 ### Added
-- Release workflow with integrated gate checks (INF-4)
+- Core libraries, used by tests and local drill tools but not enforced at runtime: Action-Gate
+  interface (`action_gate.py`, non-executing, #321), Evidence Routing Kernel
+  (`evidence_routing.py`, #314), claim bridge adapter (`evidence_bridge_adapter.py`, #325),
+  read-only bridge view (`bridge_view.py`, #340), Lean crosswalk (`lean_crosswalk.py`, SPEC-WIP,
+  #478).
+- Metrics: `mi()` and `fd()` compute mutual information and Higuchi fractal dimension instead of
+  returning stubs (#130; `fd()` corrected in #407); reproducible export on toy data (VOID-011).
+- UI: tesser3TAKT Kenogram HUD v0.2, a projection only (#304), with a runtime check of its frame
+  contract (#312).
+- Tools: frame lint, workflow posture check, VOID backlog generator and UI drift check, calm intake
+  layer, corpus search and private DataLad corpus, re-entry crate, event log check (SPEC-WIP),
+  source requirement for spectra data (VOID-010).
+- pnpm and Turborepo workspace for the UI and shared packages (#227).
+- `AGENTS.md` with tool-neutral guards; `SECURITY.md` with private vulnerability reporting.
 - Dependabot for automated dependency monitoring (INF-2)
 - SBOM generation workflow (INF-3)
 - NOTICE file for Apache-2.0 compliance (INF-3)
@@ -49,8 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/annex/WITNESS_WAECHTER_v0_2.md`, with report
   `docs/audit/2026-11-06_witness_waechter_v0_2_doku.md`.
 - Security checks now blocking (no more continue-on-error) (INF-1)
-- Coverage threshold raised from 20% to 50% (P0-B)
-- VOID-012/013 reset to IN_PROGRESS (honest DRAFT status) (P1-A)
+- Coverage floor raised from 20 % to 70 % (P0-B and later).
+- VOID-011, VOID-012 and VOID-013 closed with evidence; 012 and 013 had been reset to IN_PROGRESS
+  first (P1-A).
 
 ### Fixed
 - Desktop package contains only its runtime files. Before, electron-builder packed the whole
@@ -89,15 +123,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     no estimate is returned in those cases. The eigenvalue uncertainty uses scaled norms.
     The exploratory Richardson value is `None` when the doubled stencil cannot be evaluated;
     previously that error discarded the primary estimate.
-- All VOIDs assigned owners and target dates (P1-D)
+- Every active VOID has an owner (P1-D); the release gate checks this.
 - VOID-002 closed: full verify/lint in CI pipeline (P2-B)
 - HMAC secret now persistent (P0-C, manual)
 
-## [0.1.0] — 2026-02-15
+## Baseline 2026-02-15 — planned as 0.1.0, never published
 
-> Note: This entry documents planned/reported `0.1.0` contents. In this repository clone, no `v0.1.0` git tag is present.
-
-Documented 0.1.0 release baseline after hardening sprint (tag/publication status must be verified against the canonical remote).
+> Note: This entry documents planned/reported contents after the hardening sprint. The canonical
+> remote has no tag and no release (checked 2026-12-23), so `0.1.0` is still free for the final
+> release after the candidates. The guards in force today are G0–G6 (`AGENTS.md`).
 
 ### Foundation
 - DR-KERNEL v1.5 governance framework
