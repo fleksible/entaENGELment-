@@ -19,7 +19,9 @@ concurrency:
 
 Exception: `release.yml` keeps top-level `contents: read`; only its
 `create-release` job receives `contents: write`, because that job creates a
-GitHub Release from a version tag.
+GitHub Release from a version tag. Only its `attest-files` job can sign
+(`id-token: write`, `attestations: write`); that job checks out no repository
+and runs no repository code, because each attestation is public and permanent.
 
 The checker reads the following exact exception contract. A filename mention
 outside this block does not authorize a broader or different scope.
@@ -27,6 +29,10 @@ outside this block does not authorize a broader or different scope.
 <!-- workflow-posture-permissions
 release.yml:
   jobs:
+    attest-files:
+      attestations: write
+      contents: read
+      id-token: write
     create-release:
       contents: write
 void-sync.yml:
@@ -49,7 +55,7 @@ void-sync.yml:
 | `.github/workflows/deepjump-audit.reusable.yml` | Reusable DeepJump audit core; HMAC secret is step-scoped and missing keys fail trusted runs | `contents: read` | literal `deepjump-audit-reusable-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/deepjump-ci.yml` | DeepJump verify/lint, receipt lint and governance drift, plus separate reusable audit calls: PRs pass no secrets mapping; trusted events pass only `ENTA_HMAC_SECRET` | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/metatron-guard.yml` | Blocking PR-body FOKUS/per-switch question guard; advisory commit-message check on branch pushes | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
-| `.github/workflows/release.yml` | Release gate and GitHub Release creation | top-level `contents: read`; `create-release` job: `contents: write` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/release.yml` | On version tags: release gate, source archive and SBOM, GitHub attestation of both, then a draft GitHub Release | top-level `contents: read`; `attest-files` job: `id-token: write`, `attestations: write`; `create-release` job: `contents: write` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/sbom.yml` | Fail-closed Python environment SBOM generation and artifact upload | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-python-quality.yml` | Required check `Lint · Format · Types · SAST`: ruff, black, mypy and bandit | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/security-audit.yml` | `pnpm audit` (blocking on high) and `pip-audit` over all of `uv.lock`: on lockfile changes, weekly and on demand | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
@@ -87,7 +93,7 @@ their migration and bounded acceptance evidence are recorded in
 `docs/ci/PYTHON_LOCK.md`, as is the Dependabot repair tracked in #416. A green PR does not execute tag releases or scheduled
 issue creation.
 
-[FACT] All 21 checkout steps explicitly disable credential persistence. Existing
+[FACT] All 22 checkout steps explicitly disable credential persistence. Existing
 release and issue creation use their scoped action/API credentials; none of the
 reviewed workflow commands requires authenticated git writes after checkout.
 PR CI can validate checkout consumers, but does not exercise every scheduled or

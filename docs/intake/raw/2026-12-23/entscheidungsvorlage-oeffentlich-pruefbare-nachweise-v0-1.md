@@ -1,6 +1,8 @@
 # Entscheidungsvorlage: Öffentlich prüfbare Nachweise
 
-**Status:** Vorlage, nichts entschieden und nichts umgesetzt
+**Status:** Option B am 2026-12-23 vom Maintainer zur Vorbereitung als PR beauftragt. Offen:
+Merge, erster Tag, „Immutable releases“ und Frage 5. Angekreuzte Fragen sind im PR wie empfohlen
+vorbereitet, bestätigt werden sie erst mit dem Merge. Der übrige Text ist der Stand davor.
 **Claim-Status:** [SPEC-WIP] · **Authority-Status:** ANNEX / Intake
 **Datum:** 2026-12-23 · **Stand:** `main` bei `fcda804`
 **Baut auf:** `docs/annex/SIGNED_BYTES_DECISION_NOTE_v0_1.md` (Punkte E1 bis E4)
@@ -72,17 +74,19 @@ gültige Attestations erzeugen.
 
 ## Was du entscheidest
 
-- [ ] ☐ **1. Sollen Außenstehende Releases prüfen können?** Empfehlung: ja, Option B.
+- [x] **1. Sollen Außenstehende Releases prüfen können?** Empfehlung: ja, Option B.
 - [ ] ☐ **2. Ist ein erstes Release (`v0.1.0-rc1`) absehbar?** Falls nein: Option A beibehalten
   und B erst mit dem Release umsetzen.
-- [ ] ☐ **3. Was gehört in das Release?** Empfehlung: das Quellarchiv und die Python-SBOM. Das
+- [x] **3. Was gehört in das Release?** Empfehlung: das Quellarchiv und die Python-SBOM. Das
   AppImage erst, wenn du es wirklich anbieten willst.
-- [ ] ☐ **4. Sollen `INBOX/` und `NICHTRAUM/` im Archiv liegen?** Empfehlung: nein. Fremde und
+- [x] **4. Sollen `INBOX/` und `NICHTRAUM/` im Archiv liegen?** Empfehlung: nein. Fremde und
   unentschiedene Inhalte gehören nicht in ein versiegeltes Paket.
 - [ ] ☐ **5. Was sollen H, DMI und PHI in der CI messen?** Das ist inhaltlich und unabhängig
   von B. Bis dahin sollte der Status öffentlich nicht als Messung auftreten.
 
 ## Umsetzung bei einem Ja zu B
+
+Vorbereitet in `release.yml`; der geltende Ablauf steht in `docs/governance/RELEASE_PROCESS.md`.
 
 1. `release.yml`: neuer Job, der Archiv und SBOM baut und mit `actions/attest` v4.2.2 (auf den
    Commit gepinnt) attestiert. Die Dateien und das Attestation-Bundle hängen am
