@@ -5,11 +5,11 @@ Arbeitsentwurf · ANNEX / DERIVED · Erstsichtung am 11. Dezember 2026 · Basis 
 ## Aktuell auf GitHub
 
 - [Originalstand auf `main`](https://github.com/fleksible/entaENGELment-/tree/main)
-- [Änderungen in der Arbeitskopie](https://github.com/fleksible/entaENGELment-/compare/main...review/repo-abgleich)
-- [Neu hinzugekommene Änderungen auf `main`](https://github.com/fleksible/entaENGELment-/compare/review/repo-abgleich...main)
+- [Änderungen der Arbeitskopie](https://github.com/fleksible/entaENGELment-/pull/498/files), seit dem 23. Dezember 2026 über #498 in `main`
+- [Seitdem hinzugekommene Änderungen auf `main`](https://github.com/fleksible/entaENGELment-/compare/f15aaf9f2c15deca265c2d41bbf602d5c199f062...main)
 - [Offene Pull Requests](https://github.com/fleksible/entaENGELment-/pulls?q=is%3Apr+is%3Aopen), [offene Issues](https://github.com/fleksible/entaENGELment-/issues?q=is%3Aissue+is%3Aopen) und [CI-Läufe auf `main`](https://github.com/fleksible/entaENGELment-/actions?query=branch%3Amain)
 
-Die Arbeitskopie ist ein eigener Git-Zweig. Die Vergleichslinks verwenden bei jedem Öffnen die aktuellen Commit-Spitzen. Jede Richtung zeigt die Änderungen ab dem gemeinsamen Ausgangspunkt für jeweils einen Zweig. Wenn `main` weiterläuft, kann sein Stand nach Sichtung in die Arbeitskopie übernommen werden. Der Vergleich funktioniert bereits vorher.
+Die Arbeitskopie war der Zweig `review/repo-abgleich`. GitHub hat ihn nach dem Merge gelöscht. Sein letzter Commit [`f15aaf9`](https://github.com/fleksible/entaENGELment-/commit/f15aaf9f2c15deca265c2d41bbf602d5c199f062) bleibt über die Historie von `main` erreichbar. Der zweite Link vergleicht ihn bei jedem Öffnen mit der aktuellen Spitze von `main`.
 
 ## Wohin für welche Frage?
 
@@ -41,15 +41,15 @@ Die Arbeitskopie ist ein eigener Git-Zweig. Die Vergleichslinks verwenden bei je
 ## Abgleich im lokalen Klon
 
 ```sh
-git clone --branch review/repo-abgleich https://github.com/fleksible/entaENGELment-.git
+git clone https://github.com/fleksible/entaENGELment-.git
 cd entaENGELment-
 bash scripts/branch_cleanup.sh
 ```
 
 Der Befehl aktualisiert die lokalen `origin/*`-Referenzen und zeigt, wie viele Commits jeweils nur auf `origin/main` oder nur im eigenen Checkout liegen. Darunter erscheinen Zweige nach Commit-Abstammung mit Hash und Datum. Der Bericht bildet versionierte Stände ab. Für laufende Änderungen im Arbeitsverzeichnis gibt es `git status`.
 
-Den Inhalt der beiden aktuellen Stände kannst du nach dem Abruf direkt gegenüberstellen.
+Was seit der Arbeitskopie auf `main` dazugekommen ist, zeigt dieser Vergleich.
 
 ```sh
-git diff --stat origin/main origin/review/repo-abgleich
+git diff --stat f15aaf9 origin/main
 ```
