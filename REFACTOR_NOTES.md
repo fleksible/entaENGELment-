@@ -130,9 +130,8 @@ Wie im README erwähnt, sind folgende Features noch zu implementieren:
 Alle Tests können ausgeführt werden mit:
 
 ```bash
-# Installation
-pip install -r requirements-dev.txt
-pip install -e .
+# Installation (die requirements-Dateien sind seit 2026-12-23 archiviert)
+make install-dev
 
 # Tests ausführen
 pytest -v

@@ -8,21 +8,15 @@ registries:
     url: https://pypi.org/simple
     replaces-base: true
 updates:
-  # Dependabot soll nur uv.lock ändern. Sieht es auch die erzeugten
-  # requirements*-Exporte, hebt es transitive Pakete nur dort an und lässt das
-  # Lock stehen (#410, #493). Deshalb sind sie ausgeschlossen, und
-  # `dependency-type: all` holt transitive Pakete aus uv.lock.
-  # Rest von Hand: `python tools/python_lock.py export` im PR-Branch; bis dahin
-  # hält der Drift-Check den PR rot. exclude-paths gilt nur für Versions-, nicht
-  # für Sicherheitsupdates. Ablauf: docs/ci/PYTHON_LOCK.md.
+  # uv.lock ist die einzige Python-Quelle; `dependency-type: all` holt auch
+  # transitive Pakete daraus. Keine requirements*.txt daneben anlegen: Dependabot
+  # hebt Pakete sonst nur dort an und lässt das Lock stehen (#410, #493).
   - package-ecosystem: "uv"
     directory: "/"
     registries:
       - public-pypi
     exclude-paths:
       - "NICHTRAUM/archive/**"
-      - "requirements*.txt"
-      - "Fractalsense/requirements-dev.txt"
     allow:
       - dependency-type: "all"
     groups:

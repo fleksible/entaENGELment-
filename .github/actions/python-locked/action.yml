@@ -1,5 +1,5 @@
 name: Locked Python environment
-description: Install the repository's Python dependencies from uv.lock, rejecting source/export drift.
+description: Install the repository's Python dependencies from uv.lock, rejecting a lock that no longer matches pyproject.toml.
 inputs:
   group:
     description: Dependency group (runtime, test, dev, fractalsense, audit, sbom).

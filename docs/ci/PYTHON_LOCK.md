@@ -28,7 +28,7 @@ python tools/python_lock.py sync --group test
 uv pip check --python .venv/bin/python
 ```
 
-`sync` uses `--locked` and rejects source/export drift. It first installs the
+`sync` uses `--locked` and rejects a lock that does not match `pyproject.toml`. It first installs the
 locked build tools, then installs the project with build isolation disabled.
 The first exact sync clears unrelated dependencies from this dedicated
 environment; never point `UV_PROJECT_ENVIRONMENT` at a personal shared venv.
@@ -36,10 +36,13 @@ Set that variable to a new directory for a separate test context. Every sync
 records the lock SHA-256, selected group, interpreter/platform and installed
 name/version inventory in that environment's `lock-receipt.json`.
 
-`requirements*.txt` and `Fractalsense/requirements-dev.txt` are generated,
-hashed compatibility exports. They are not independent dependency inputs.
-Editing them without re-exporting fails CI. Change the corresponding project
-dependency or group in `pyproject.toml` instead.
+No `requirements*.txt` file declares packages (`Fractalsense/web_prototype_requirements.txt`
+is a comment-only pointer); change the project dependency or group in `pyproject.toml`. If another tool needs a pinned, hashed list, create it on demand
+outside the repository:
+
+```sh
+uv export --locked --no-default-groups --no-emit-project --group dev > /tmp/requirements-dev.txt
+```
 
 ## Vulnerability audit
 
@@ -71,12 +74,11 @@ version. JavaScript dependencies are audited separately by `pnpm audit` in
 ```sh
 # Keep existing versions whenever compatible with the edited source.
 uv lock
-python tools/python_lock.py export
 python tools/python_lock.py check
 
-# Upgrade a named package explicitly, then regenerate exports.
+# Upgrade a named package explicitly.
 uv lock --upgrade-package PACKAGE
-python tools/python_lock.py export
+python tools/python_lock.py check
 ```
 
 Review direct and transitive name/version changes, Python/platform forks,
@@ -85,47 +87,37 @@ supported interpreter matrix, quality gates and SBOM reconciliation. A broad
 `uv lock --upgrade` is a separate reviewed dependency update. Never combine
 an unreported package upgrade with a lock/governance change.
 
-## Dependabot: lock update and export completion
+## Dependabot
 
 Dependabot targets the **uv** ecosystem at the root, groups version/security
 updates, uses the explicit public PyPI registry, and excludes historical
-`NICHTRAUM/archive/**` manifests. It must not open independent pip PRs against
-generated exports.
+`NICHTRAUM/archive/**` manifests from version updates. `allow: dependency-type:
+all` makes it take transitive packages from `uv.lock`. Its PRs need no manual
+completion step: review the direct and transitive changes and require green CI
+at the current head before merge.
 
-Until 2026-12-23 bot PRs changed the exports but hardly `uv.lock`
-([#410](https://github.com/fleksible/entaENGELment-/pull/410),
-[#493](https://github.com/fleksible/entaENGELment-/pull/493)), so
-`Generated requirements drift` correctly blocked them. Two causes were found
+Until 2026-12-23 its PRs never turned green on their own
 ([#416](https://github.com/fleksible/entaENGELment-/issues/416)):
 
 - `required-version = "==0.12.18"` made Dependabot's own newer uv (0.13.7) stop
   with `tool_version_not_supported` for every direct dependency. The setting is
   now a lower bound. CI and `make install-dev` still use exactly the version in
-  `tools/python_lock.py`, and a lock written by 0.13.7 passed `uv lock --check`
-  with 0.12.18.
-- Dependabot also read the generated exports and raised transitive packages
-  only there. They are now in `exclude-paths`, and `allow: dependency-type: all`
-  makes it take transitive packages from `uv.lock`.
+  `tools/python_lock.py`.
+- Generated `requirements*.txt` exports lay beside the lock. Dependabot raised
+  transitive packages only there
+  ([#410](https://github.com/fleksible/entaENGELment-/pull/410),
+  [#493](https://github.com/fleksible/entaENGELment-/pull/493)), and the drift
+  check blocked the result. Nothing in the repository installed from them, so
+  they moved to `NICHTRAUM/archive/`. A contract test rejects a new one.
 
-The first cause was reproduced locally. That the bot now writes complete locks
-is expected from its documentation and source, but **not yet observed**: check
-the first uv PR after this change and record the result in #416.
+[FACT] The first run after the first fix opened
+[#497](https://github.com/fleksible/entaENGELment-/pull/497): 23 packages, direct
+and transitive, changed only in `pyproject.toml` and `uv.lock`.
 
-A bot PR still lacks the regenerated exports and stays red until they are
-added. To complete it:
-
-1. Inspect the proposed versions and resolver conflicts.
-2. On the PR branch, run `python tools/python_lock.py export`, then
-   `python tools/python_lock.py check`, and commit the exports.
-3. Review direct/transitive changes and require green CI at the completed head
-   before merge.
-
-If the bot's lock is incomplete, fall back to the owner decision of 2026-10-18:
+If a bot lock is incomplete, fall back to the owner decision of 2026-10-18:
 resolve the selected updates with the pinned uv in a dedicated branch
-(`uv lock -P PACKAGE==VERSION`), export, check, and link the bot proposal to its
-replacement. Never treat the exports as independent inputs or disable their
-drift check. `exclude-paths` applies to version updates only; security-update
-PRs may still need this fallback.
+(`uv lock -P PACKAGE==VERSION`), check, and link the bot proposal to its
+replacement.
 
 ## SBOM and reproducibility evidence
 

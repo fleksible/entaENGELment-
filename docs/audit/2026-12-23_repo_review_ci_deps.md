@@ -84,3 +84,18 @@ Zu 5: Es gab nie ein GitHub-Release, also wurde darüber kein Paket verteilt.
 - `tools/python_lock.py`, `tests/unit/test_python_lock_contract.py`
 - `.github/workflows/`, `docs/ci/WORKFLOW_MAP.md`, `docs/ci/PYTHON_LOCK.md`
 - `pnpm-workspace.yaml`, `package.json`, `__tests__/unit/electron-package-files.test.js`
+
+## Nachtrag vom selben Tag
+
+Nach dem Merge von #494 und der Freigabe durch den Maintainer:
+
+- **#416 beobachtet:** Der erste Bot-PR nach dem Fix (#497) hebt 23 direkte und indirekte
+  Pakete an und ändert nur `pyproject.toml` und `uv.lock`. Rot war er allein wegen der
+  fehlenden Exporte; ohne sie besteht sein Lock `python tools/python_lock.py check`.
+- **Exporte archiviert:** `requirements*.txt` liegen in `NICHTRAUM/archive/`, der letzte
+  Handgriff an diesen PRs entfällt.
+- **Codecov-Upload entfernt:** Er scheiterte ohne Token („Token required“), auch schon vor
+  #494 (Lauf vom 2026-12-11), und der Job blieb grün.
+- **#482** geschlossen (Branch erhalten); **#498** bringt `review/repo-abgleich` als PR.
+
+Offen bleiben die öffentlich prüfbaren Nachweise, Secret Scanning und die alten Branches.

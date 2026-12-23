@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drift checks now run in the required DeepJump job.
 - uv: `required-version` is a lower bound so Dependabot can resolve (#416); CI and
   `make install-dev` still use exactly 0.12.18.
+- `uv.lock` is the only Python dependency file: the generated `requirements*.txt` exports moved to
+  `NICHTRAUM/archive/` and `python tools/python_lock.py export` is gone, so Dependabot PRs need no
+  manual step. For a pip-readable list use `uv export` (see `docs/ci/PYTHON_LOCK.md`).
+- Codecov upload removed: it failed on every checked run for lack of a token while the job stayed
+  green. The 70 % coverage floor is enforced in the required test matrix.
 - `make demo` reports "UNSIGNED … signature not verified" when no `ENTA_HMAC_SECRET`/`CI_SECRET`
   is set instead of claiming a verified receipt (B8, checkup 2026-10-28).
 - Documentation: module claims in `src/README.md` separate implementation from empirical meaning

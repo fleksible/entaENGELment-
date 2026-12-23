@@ -46,3 +46,16 @@ no-build deploy of the minified bundles is reintroduced.
 **Reason:** Branch-Hygiene. Alle 16 Branches sind in `main` enthalten oder durch neuere
 Implementierungen in `main` überholt. Vor dem Entfernen werden sie als Tags `archive/<branch>`
 gesichert (siehe `OUT/branch_cleanup_2026-10-07.md`), damit sie jederzeit wiederherstellbar sind.
+
+## Python-Exporte (archived 2026-12-23)
+
+- `requirements.txt.archived` — war `/requirements.txt`
+- `requirements-test.txt.archived` — war `/requirements-test.txt`
+- `requirements-dev.txt.archived` — war `/requirements-dev.txt`
+- `fractalsense_requirements-dev.txt.archived` — war `/Fractalsense/requirements-dev.txt`
+
+**Reason:** Aus `uv.lock` erzeugte Kopien, aus denen im Repo nichts installiert wurde.
+Sie hielten Dependabots Python-PRs rot, bis sie jemand von Hand neu erzeugte (#416).
+Einzige Quelle ist `uv.lock`. Die Endung `.archived` verhindert, dass GitHub sie als
+aktive Manifeste liest. Bei Bedarf entsteht ein frischer Export mit
+`uv export --locked --no-emit-project` (Gruppen über `--group`).

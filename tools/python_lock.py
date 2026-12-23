@@ -20,15 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UV_VERSION = "0.12.18"
-EXPORTS = {
-    "requirements.txt": "runtime",
-    "requirements-test.txt": "test",
-    "requirements-dev.txt": "dev",
-    "Fractalsense/requirements-dev.txt": "fractalsense",
-}
-HEADER = f"# Generated from uv.lock by uv {UV_VERSION}; run python tools/python_lock.py export.\n"
 GROUPS = ("runtime", "test", "dev", "fractalsense", "audit", "sbom", "build")
-COMMANDS = ("check", "export", "sync", "inventory", "verify-sbom", "audit")
+COMMANDS = ("check", "sync", "inventory", "verify-sbom", "audit")
 
 
 @dataclass(frozen=True)
@@ -88,39 +81,9 @@ def group_args(group: str) -> list[str]:
     return [] if group == "runtime" else ["--group", group]
 
 
-def export_text(group: str) -> str:
-    return HEADER + uv(
-        [
-            "export",
-            "--locked",
-            "--offline",
-            "--no-default-groups",
-            "--no-emit-project",
-            "--no-header",
-            "--no-annotate",
-            *group_args(group),
-        ],
-        capture=True,
-    )
-
-
 def check() -> None:
     require_uv()
     uv(["lock", "--check", "--offline"])
-    drift = [
-        path
-        for path, group in EXPORTS.items()
-        if not (ROOT / path).is_file()
-        or (ROOT / path).read_text(encoding="utf-8") != export_text(group)
-    ]
-    if drift:
-        raise ValueError("Generated requirements drift: " + ", ".join(drift))
-
-
-def export() -> None:
-    require_uv()
-    for path, group in EXPORTS.items():
-        (ROOT / path).write_text(export_text(group), encoding="utf-8")
 
 
 def lock_digest() -> str:
@@ -368,8 +331,6 @@ def main() -> int:
     try:
         if args.command == "check":
             check()
-        elif args.command == "export":
-            export()
         elif args.command == "sync":
             sync(args.group)
         elif args.command == "inventory":
