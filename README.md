@@ -11,7 +11,9 @@ Für den Anfang reicht: **Hier liegen Dinge.** Manche sind fertig, manche werden
 Du musst nichts installieren, keinen Code verstehen und auch nichts beitragen, um hier lesen zu dürfen.
 
 - **Einfach ankommen:** [WELCOME.md](WELCOME.md)
-- **Die Grundidee verstehen:** [REPOSITORY_ESSENZ_ANALYSE.md](REPOSITORY_ESSENZ_ANALYSE.md)
+- **Den Projektstand und die Arbeitskopie vergleichen:** [Repo-Übersicht](docs/intake/raw/REPOSITORY_ABGLEICH_v0_1.md)
+- **Die Grundidee verstehen:** [Willkommen bei entaENGELment](WELCOME.md#was-ist-entaengelment)
+- **Die frühere Analyse nachlesen:** [Repository-Essenz-Analyse von Januar 2026](REPOSITORY_ESSENZ_ANALYSE.md)
 - **Technisch einsteigen:** [docs/START_HERE.md](docs/START_HERE.md)
 - **Prüfen oder kritisieren:** [docs/audit/](docs/audit/) · [tests/](tests/) · [CLAUDE.md](CLAUDE.md)
 - **Etwas beitragen:** [CONTRIBUTING.md](CONTRIBUTING.md)
@@ -118,7 +120,7 @@ pnpm --filter entaengelment-ui dev
 | **UI & Visualisierung** | | |
 | `ui-app/` | Next.js Web-App | `pnpm --filter entaengelment-ui dev` |
 | `bio_spiral_viewer/` | Console Spiral-Explorer | `python -m bio_spiral_viewer` |
-| `Fractalsense/` | Fractal Color Generator | siehe `ui-app/fractalsense` |
+| `Fractalsense/` | Fractal Color Generator | [UI-Route `/fractalsense`](ui-app/app/fractalsense/page.tsx) |
 | **Development** | | |
 | `Makefile` | Entry-Points | `make help` |
 | `.github/workflows/` | CI-Pipelines | `deepjump-ci.yml`, `metatron-guard.yml` |
@@ -195,7 +197,7 @@ Receipts sind HMAC-signiert und bilden einen manipulationserschwerten, nachvollz
 **Links:**
 - [`VOIDMAP.yml`](VOIDMAP.yml) – Source of Truth
 - [`docs/voids_backlog.md`](docs/voids_backlog.md) – Generierte Doku (falls vorhanden)
-- UI-Explorer: `ui-app/voidmap` – VOIDMAP-Dashboard mit Stats
+- [UI-Route `/voidmap`](ui-app/app/voidmap/page.tsx) – VOIDMAP-Dashboard mit Stats
 
 **Wie ergänzt/schließt man einen VOID?**
 1. **Neue VOIDs** via PR in `VOIDMAP.yml` eintragen (Template am Ende der Datei)

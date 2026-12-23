@@ -1,94 +1,36 @@
 #!/usr/bin/env bash
-# branch_cleanup.sh — Remove merged branches (local + remote)
-#
-# Safety: never deletes main, develop, or protected branches.
-# Usage: scripts/branch_cleanup.sh [--dry-run]
-
+# Report the current branch inventory. The historical filename remains available.
 set -euo pipefail
 
-DRY_RUN=false
-PROTECTED_BRANCHES="main master develop release"
+case "$#:${1:-}" in
+    0:|1:--dry-run) ;;
+    1:--help|1:-h)
+        printf 'Usage: %s [--dry-run]\nUpdates local origin tracking refs and reports branch differences.\n' "$0"
+        exit 0
+        ;;
+    *)
+        printf 'Usage: %s [--dry-run]. This command only reports.\n' "$0" >&2
+        exit 2
+        ;;
+esac
 
-if [[ "${1:-}" == "--dry-run" ]]; then
-    DRY_RUN=true
-    echo "=== DRY RUN MODE ==="
-fi
+git fetch --prune --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+main_commit=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}')
+checkout_commit=$(git rev-parse --verify HEAD)
+counts=$(git rev-list --left-right --count "$main_commit...$checkout_commit")
+read -r main_only checkout_only <<< "$counts"
 
-current_branch=$(git rev-parse --abbrev-ref HEAD)
+printf '\norigin/main: %s\nCheckout:    %s\n' "$main_commit" "$checkout_commit"
+printf 'Commits only on origin/main: %s\nCommits only in checkout:    %s\n' "$main_only" "$checkout_only"
 
-is_protected() {
-    local branch="$1"
-    for p in $PROTECTED_BRANCHES; do
-        if [[ "$branch" == "$p" ]]; then
-            return 0
-        fi
-    done
-    return 1
+show_branches() {
+    git for-each-ref "$1=$main_commit" \
+        --format='  %(refname:strip=3)  %(objectname:short)  %(committerdate:short)' \
+        refs/remotes/origin/ | awk '$1 != "HEAD" && $1 != "main"'
 }
 
-echo "=== Branch Cleanup ==="
-echo "Current branch: $current_branch"
-echo ""
+printf '\nBranches whose tips are in origin/main:\n'
+show_branches --merged
 
-# Fetch latest remote state
-git fetch --prune origin 2>/dev/null || true
-
-# Find merged local branches
-echo "--- Merged local branches ---"
-merged_local=0
-while IFS= read -r branch; do
-    branch=$(echo "$branch" | xargs)  # trim whitespace
-    [ -z "$branch" ] && continue
-    if [[ "$branch" == "$current_branch" ]] || is_protected "$branch"; then
-        continue
-    fi
-    merged_local=$((merged_local + 1))
-    if $DRY_RUN; then
-        echo "  Would delete: $branch"
-    else
-        echo "  Deleting: $branch"
-        git branch -d "$branch" 2>/dev/null || echo "  (skipped: $branch not fully merged)"
-    fi
-done < <(git branch --merged main 2>/dev/null | grep -v '^\*' || true)
-
-echo ""
-echo "Merged local branches processed: $merged_local"
-echo "=== Cleanup complete ==="
-#!/bin/bash
-# Branch Cleanup — Remove stale merged branches
-# Usage: ./scripts/branch_cleanup.sh [--dry-run]
-# Default: dry-run. Pass --execute to actually delete.
-
-set -euo pipefail
-
-MODE="${1:---dry-run}"
-PROTECTED="main|develop|release"
-
-echo "=== Branch Cleanup (Mode: $MODE) ==="
-
-git fetch --prune origin
-
-MERGED=$(git branch -r --merged origin/main | grep -v "HEAD" | grep -vE "$PROTECTED" | sed 's|origin/||')
-
-if [ -z "$MERGED" ]; then
-    echo "No stale merged branches found."
-    exit 0
-fi
-
-echo "Stale merged branches:"
-echo "$MERGED" | while read branch; do
-    LAST_COMMIT=$(git log -1 --format="%ai %s" "origin/$branch" 2>/dev/null || echo "unknown")
-    echo "  - $branch ($LAST_COMMIT)"
-done
-
-if [ "$MODE" = "--execute" ]; then
-    echo ""
-    echo "Deleting..."
-    echo "$MERGED" | while read branch; do
-        git push origin --delete "$branch" 2>/dev/null && echo "  Deleted: $branch" || echo "  Skip: $branch"
-    done
-    echo "Done."
-else
-    echo ""
-    echo "Dry run. To delete, run: $0 --execute"
-fi
+printf '\nBranches with commits outside origin/main:\n'
+show_branches --no-merged
