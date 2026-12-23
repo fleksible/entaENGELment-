@@ -39,7 +39,7 @@ void-sync.yml:
 
 | Workflow file | Purpose | Permissions | Concurrency |
 |---------------|---------|-------------|-------------|
-| `.github/workflows/ci.yml` | Main only, after merge: coverage upload and gate CLI validation; everything else it used to repeat lives in the workflows below | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
+| `.github/workflows/ci.yml` | Main only, after merge: gate CLI validation; everything else it used to repeat lives in the workflows below | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-evidence-bundle.yml` | Policy/spec source snapshot with commit provenance, SHA-256 checksums and a 14-day CI artifact; DERIVED, no validation assertion | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-js-workspace.yml` | JS/TS workspace membrane, called by `test.yml`: frozen pnpm install plus Turbo typecheck/lint/build/test on every PR and main | `contents: read` | literal `js-workspace-reusable-${{ github.ref }}`, cancel in progress |
 | `.github/workflows/ci-desktop.yml` | Build and extract the Linux AppImage, then check its actual payload, preload, renderer sandbox and navigation guards | `contents: read` | `${{ github.workflow }}-${{ github.ref }}`, cancel in progress |
@@ -80,14 +80,14 @@ that is missing there.
 [FACT] Blocking CI and managed local Python environments use the pinned
 uv 0.12.18 manager and the sole
 `uv.lock`. The local composite action `.github/actions/python-locked` rejects
-lock/export drift before syncing an explicit dependency group. Only the lock
+a lock that does not match `pyproject.toml` before syncing an explicit dependency group. Only the lock
 manager bootstrap is installed with pip; project/build/CI/SBOM dependencies
 come from the lock. Release and VOID monitoring also use the locked installer;
 their migration and bounded acceptance evidence are recorded in
-`docs/ci/PYTHON_LOCK.md`, as is the Dependabot completion step tracked in #416. A green PR does not execute tag releases or scheduled
+`docs/ci/PYTHON_LOCK.md`, as is the Dependabot repair tracked in #416. A green PR does not execute tag releases or scheduled
 issue creation.
 
-[FACT] All 22 checkout steps explicitly disable credential persistence. Existing
+[FACT] All 21 checkout steps explicitly disable credential persistence. Existing
 release and issue creation use their scoped action/API credentials; none of the
 reviewed workflow commands requires authenticated git writes after checkout.
 PR CI can validate checkout consumers, but does not exercise every scheduled or
