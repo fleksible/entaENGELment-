@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -206,3 +207,101 @@ def test_hmac_availability_contract(
     )
     assert result.returncode == expected_exit, result.stdout + result.stderr
     assert output.read_text() == expected_output
+
+
+# No PR runs release.yml, so its shell steps are exercised here.
+
+
+def _release_step(job: str, name: str) -> str:
+    return next(step["run"] for step in _steps("release.yml", job) if step.get("name") == name)
+
+
+def _git(cwd: Path, *args: str) -> None:
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.invalid")
+    signing = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
+    subprocess.run(["git", *identity, *signing, *args], cwd=cwd, check=True, capture_output=True)
+
+
+@pytest.fixture
+def release_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    for name in ("INBOX/raw.md", "NICHTRAUM/maybe/idea.md", "docs/INBOX/kept.md", "src/code.py"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("x\n")
+    shutil.copyfile(ROOT / ".gitattributes", repo / ".gitattributes")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "first change")
+    return repo
+
+
+def test_release_signs_only_in_a_job_without_repository_code() -> None:
+    document = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    jobs = document["jobs"]
+    assert document["permissions"] == {"contents": "read"}
+    signing = {"id-token", "attestations"}
+    assert [n for n, job in jobs.items() if signing & set(job.get("permissions", {}))] == [
+        "attest-files"
+    ]
+    actions = [s["uses"].partition("@")[0] for s in jobs["attest-files"]["steps"] if "uses" in s]
+    assert actions == ["actions/download-artifact", "actions/attest", "actions/upload-artifact"]
+    # Nothing is signed before the gate and nothing is released without a signature.
+    assert jobs["build-files"]["needs"] == "gate-check"
+    assert jobs["attest-files"]["needs"] == "build-files"
+    assert jobs["create-release"]["needs"] == "attest-files"
+
+
+def test_release_archive_leaves_out_untrusted_and_undecided_content(release_repo: Path) -> None:
+    script = _release_step("build-files", "Build source archive")
+    result = _run(script, release_repo, GITHUB_REF_NAME="v0.1.0-rc1")
+    assert result.returncode == 0, result.stderr
+    with tarfile.open(release_repo / "dist/entaengelment-v0.1.0-rc1.tar.gz") as archive:
+        files = {m.name.partition("/")[2] for m in archive.getmembers() if m.isfile()}
+    assert files == {".gitattributes", "docs/INBOX/kept.md", "src/code.py"}
+
+
+def test_release_sbom_is_built_like_the_one_checked_on_every_pr() -> None:
+    name = "Generate and reconcile Python SBOM"
+    checked = next(s["run"] for s in _steps("sbom.yml", "sbom") if s.get("name") == name)
+    assert _release_step("build-files", name).replace("dist/", "") == checked
+
+
+@pytest.mark.parametrize(
+    ("tag", "previous", "prerelease"),
+    [("v0.1.0-rc1", None, True), ("v0.1.0", "v0.1.0-rc1", False)],
+)
+def test_release_is_a_draft_with_every_file_and_verification_help(
+    release_repo: Path, tmp_path: Path, tag: str, previous: str | None, prerelease: bool
+) -> None:
+    if previous:
+        _git(release_repo, "tag", previous)
+        _git(release_repo, "commit", "-q", "--allow-empty", "-m", "second change")
+    _git(release_repo, "tag", tag)
+    files = [f"entaengelment-{tag}.sigstore.json", f"entaengelment-{tag}.tar.gz", "sbom.json"]
+    (release_repo / "dist").mkdir()
+    for name in files:
+        (release_repo / "dist" / name).write_text("x")
+    stub = tmp_path / "bin/gh"
+    stub.parent.mkdir()
+    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/gh-args"\n')
+    stub.chmod(0o755)
+    values = {
+        "GITHUB_REF_NAME": tag,
+        "GITHUB_REPOSITORY": "owner/repo",
+        "RUNNER_TEMP": str(tmp_path),
+        "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+    }
+    for name in ("Generate Release Notes", "Create Release"):
+        result = _run(_release_step("create-release", name), release_repo, **values)
+        assert result.returncode == 0, result.stderr
+
+    args = (tmp_path / "gh-args").read_text().splitlines()
+    assert args[:3] == ["release", "create", tag]
+    assert args[3:6] == [f"dist/{name}" for name in files]
+    assert {"--draft", "--verify-tag"} <= set(args)
+    assert ("--prerelease" in args) == prerelease
+    notes = (tmp_path / "notes.md").read_text()
+    assert ("second change" in notes) == bool(previous)
+    assert ("first change" in notes) != bool(previous)
+    assert f"--source-ref refs/tags/{tag}\n" in notes
+    assert "--signer-workflow owner/repo/.github/workflows/release.yml \\\n" in notes

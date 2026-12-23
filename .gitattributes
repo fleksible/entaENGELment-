@@ -1,0 +1,4 @@
+# Nicht in Quellarchiven (Release-Archiv und GitHubs "Source code"-Downloads):
+# fremde und unentschiedene Inhalte (G5, G2). Im Repo selbst bleiben sie unverändert.
+/INBOX export-ignore
+/NICHTRAUM export-ignore

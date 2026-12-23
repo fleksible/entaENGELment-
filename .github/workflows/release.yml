@@ -77,9 +77,91 @@ jobs:
           fi
           echo "PASS: No stub metrics"
 
+  # Installs third-party packages for the SBOM, so it gets no signing permission.
+  build-files:
+    name: Build release files
+    needs: gate-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .gitattributes keeps INBOX/ and NICHTRAUM/ out of the archive.
+      - name: Build source archive
+        run: |
+          mkdir dist
+          git archive --format=tar.gz \
+            --prefix="entaengelment-${GITHUB_REF_NAME}/" \
+            --output="dist/entaengelment-${GITHUB_REF_NAME}.tar.gz" HEAD
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install locked runtime
+        uses: ./.github/actions/python-locked
+
+      - name: Generate and reconcile Python SBOM
+        run: |
+          UV_PROJECT_ENVIRONMENT=.sbom-tools python tools/python_lock.py sync --group sbom
+          .sbom-tools/bin/cyclonedx-py environment .venv/bin/python \
+            --pyproject pyproject.toml \
+            --spec-version 1.6 \
+            --output-reproducible \
+            --output-format JSON \
+            --output-file dist/sbom-python.cdx.json
+          python tools/python_lock.py verify-sbom --sbom dist/sbom-python.cdx.json
+
+      - name: Hand over release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # The only job that can sign: no checkout, no repository code. Every run leaves
+  # a permanent entry in the public Sigstore log.
+  attest-files:
+    name: Attest release files
+    needs: build-files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - name: Attest provenance
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Name the bundle for offline verification
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" "entaengelment-${GITHUB_REF_NAME}.sigstore.json"
+
+      - name: Hand over attestation bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-attestation
+          path: "*.sigstore.json"
+          if-no-files-found: error
+          retention-days: 14
+
   create-release:
     name: Create GitHub Release
-    needs: gate-check
+    needs: attest-files
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -90,43 +172,45 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
       - name: Generate Release Notes
-        id: notes
         run: |
-          TAG=${GITHUB_REF#refs/tags/}
+          TAG="$GITHUB_REF_NAME"
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-          if [ -z "$PREV_TAG" ]; then
-            COMMITS=$(git log --oneline --no-merges)
-          else
-            COMMITS=$(git log --oneline --no-merges ${PREV_TAG}..${TAG})
-          fi
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
           {
-            echo "notes<<EOF"
             echo "## EntaENGELment $TAG"
             echo ""
             echo "### Changes"
-            echo "$COMMITS"
+            git log --oneline --no-merges "${PREV_TAG:+$PREV_TAG..}$TAG"
             echo ""
             echo "### Gate Status"
             echo "All release gates PASSED."
-            echo "EOF"
-          } >> $GITHUB_OUTPUT
+            echo ""
+            echo "### Verify"
+            echo '```sh'
+            echo "gh attestation verify FILE -R $GITHUB_REPOSITORY \\"
+            echo "  --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml \\"
+            echo "  --source-ref refs/tags/$TAG"
+            echo '```'
+            echo "FILE is the attached archive or SBOM. Offline: add the attached bundle with"
+            echo "\`--bundle entaengelment-$TAG.sigstore.json\` and a \`--custom-trusted-root\`."
+            echo ""
+            echo "This shows which workflow, repository and commit produced the file. It does not"
+            echo "show that the content is correct or that a person approved it."
+          } > "$RUNNER_TEMP/notes.md"
 
+      # Draft only: publishing stays a human decision.
       - name: Create Release
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v7
         env:
-          RELEASE_TAG: ${{ steps.notes.outputs.tag }}
-          RELEASE_NOTES: ${{ steps.notes.outputs.notes }}
-        with:
-          script: |
-            const tag = process.env.RELEASE_TAG;
-            await github.rest.repos.createRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              tag_name: tag,
-              name: `EntaENGELment ${tag}`,
-              body: process.env.RELEASE_NOTES,
-              draft: true,
-              prerelease: tag.includes('-rc')
-            });
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          PRERELEASE=()
+          case "$GITHUB_REF_NAME" in *-rc*) PRERELEASE=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag "${PRERELEASE[@]}" \
+            --title "EntaENGELment $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

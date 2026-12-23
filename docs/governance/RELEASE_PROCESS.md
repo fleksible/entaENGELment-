@@ -15,8 +15,39 @@ EntaENGELment uses [Semantic Versioning](https://semver.org/):
 4. Push tag: `git push origin vX.Y.Z`
 5. Release workflow runs automatically:
    - All gate checks must PASS
-   - GitHub Release created with auto-generated notes
-6. If any gate fails: delete tag, fix, retag
+   - Source archive and Python SBOM are built, then attested by GitHub
+   - A **draft** GitHub Release is created with notes, both files and the attestation bundle
+6. Review the draft, then publish it by hand
+7. Verify the published files (see below)
+8. If a gate fails: delete tag, fix, retag. Once `Attest release files` has run, use a new
+   version instead: the attestation of the old tag stays in the public log.
+
+### Before the first release
+
+Enable **Immutable releases** in the repository settings (off as of 2026-12-23). It locks the tag
+and the files when the draft is published. A faulty release is then replaced by a new version,
+never corrected; the tag name cannot be reused.
+
+### What is attached
+
+- `entaengelment-<tag>.tar.gz`: the repository at the tag, without `INBOX/` and `NICHTRAUM/`
+  (`.gitattributes`). GitHub's own "Source code" downloads leave them out as well, but only the
+  attached archive is attested.
+- `sbom-python.cdx.json`: the locked Python runtime.
+- `entaengelment-<tag>.sigstore.json`: the attestation bundle for offline verification.
+
+### Verify a release
+
+```sh
+gh attestation verify FILE -R fleksible/entaENGELment- \
+  --signer-workflow fleksible/entaENGELment-/.github/workflows/release.yml \
+  --source-ref refs/tags/<tag>
+gh release verify <tag> -R fleksible/entaENGELment-   # only for immutable releases
+```
+
+An attestation shows which workflow, repository and commit produced a file. It does not show that
+the content is correct or that a person approved it. HMAC receipts stay separate and unchanged.
+Each attestation is a permanent public log entry, including those of test tags.
 
 ### Release Candidates (RC)
 

@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Release Prep
 - Added a concrete RC preflight checklist for `v0.1.0-rc1` in `docs/release/RC_PRECHECK_v0.1.0-rc1.md`.
 - Clarified release process documentation for RC tags (`-rc`) and pre-release behavior.
+- Release workflow builds a source archive and the Python SBOM, attests both through GitHub and
+  attaches them to the draft release. Not run yet: no version tag exists. `INBOX/` and
+  `NICHTRAUM/` are left out of source archives (`.gitattributes`). See
+  `docs/governance/RELEASE_PROCESS.md`.
 
 ### Added
 - Release workflow with integrated gate checks (INF-4)
