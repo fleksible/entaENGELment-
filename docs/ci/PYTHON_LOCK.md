@@ -51,7 +51,11 @@ python tools/python_lock.py sync --group audit
 `audit` exports `uv.lock` as `pylock.toml` (all groups, every interpreter and
 platform branch) and runs `pip-audit --locked` on it. It fails on any known
 vulnerability, on any skipped package and on any locked version missing from
-the report, so a partial audit cannot pass as clean. `security-audit.yml` (PRs,
+the report, so a partial audit cannot pass as clean. The only way to accept a
+finding is an entry in `AUDIT_EXCEPTIONS` (`tools/python_lock.py`): bound to one
+package, version and advisory, with a reason and an expiry date. It requires
+that no fixed release exists and that the affected code is unreachable here, and
+it fails the audit once a fix ships, it expires or it no longer matches. `security-audit.yml` (PRs,
 `main`, weekly) and the `Security Scan` job in `ci.yml` run this command. Before
 2026-11-05 both only audited `requirements.txt`, which missed versions used
 only by other groups or older interpreters.
@@ -81,40 +85,47 @@ supported interpreter matrix, quality gates and SBOM reconciliation. A broad
 `uv lock --upgrade` is a separate reviewed dependency update. Never combine
 an unreported package upgrade with a lock/governance change.
 
-## Dependabot: current manual completion procedure
+## Dependabot: lock update and export completion
 
 Dependabot targets the **uv** ecosystem at the root, groups version/security
 updates, uses the explicit public PyPI registry, and excludes historical
-`NICHTRAUM/archive/**` manifests. A bot PR must regenerate the compatibility
-exports before it can pass the drift gate; it must not open independent pip PRs
-against generated exports.
+`NICHTRAUM/archive/**` manifests. It must not open independent pip PRs against
+generated exports.
 
-The current updater does not reliably keep `uv.lock` and all four exports
-consistent. In [PR #410](https://github.com/fleksible/entaENGELment-/pull/410),
-the original bot diff changed 16 packages in the exports but only Ruff in the
-central lock. `Generated requirements drift` correctly blocked installation.
-The corrected PR resolved 13 compatible updates in the lock and regenerated
-the exports with uv 0.12.18. Three proposals incompatible with Safety 3.8.1 were
-kept on HOLD. Its green checks validate that corrected head, not future bot PRs.
+Until 2026-12-23 bot PRs changed the exports but hardly `uv.lock`
+([#410](https://github.com/fleksible/entaENGELment-/pull/410),
+[#493](https://github.com/fleksible/entaENGELment-/pull/493)), so
+`Generated requirements drift` correctly blocked them. Two causes were found
+([#416](https://github.com/fleksible/entaENGELment-/issues/416)):
 
-The Owner decision recorded on 2026-10-18 remains a manual procedure:
+- `required-version = "==0.12.18"` made Dependabot's own newer uv (0.13.7) stop
+  with `tool_version_not_supported` for every direct dependency. The setting is
+  now a lower bound. CI and `make install-dev` still use exactly the version in
+  `tools/python_lock.py`, and a lock written by 0.13.7 passed `uv lock --check`
+  with 0.12.18.
+- Dependabot also read the generated exports and raised transitive packages
+  only there. They are now in `exclude-paths`, and `allow: dependency-type: all`
+  makes it take transitive packages from `uv.lock`.
 
-1. Inspect the bot's proposed package versions and resolver conflicts.
-2. In a dedicated update branch, resolve only the selected compatible updates
-   in `uv.lock` with the pinned uv manager. Do not make the exports independent
-   inputs or disable their drift check.
-3. Run `python tools/python_lock.py export`, then
-   `python tools/python_lock.py check`.
-4. Verify a fresh installation, `uv pip check`, tests, the supported runtime
-   matrix and SBOM reconciliation. Review direct/transitive version changes and
-   current CI at the corrected head before merge.
-5. Link the original bot proposal to its reviewed correction or replacement.
+The first cause was reproduced locally. That the bot now writes complete locks
+is expected from its documentation and source, but **not yet observed**: check
+the first uv PR after this change and record the result in #416.
 
-[Issue #416](https://github.com/fleksible/entaENGELment-/issues/416) tracks this
-remaining updater gap separately from the completed lock introduction in #333.
-The successful managed uv run on 2026-10-19 produced a PR; it did not prove
-that the generated PR passed the lock/export gate. The earlier relative
-`rpds-py` URL failure and the export drift are distinct observations.
+A bot PR still lacks the regenerated exports and stays red until they are
+added. To complete it:
+
+1. Inspect the proposed versions and resolver conflicts.
+2. On the PR branch, run `python tools/python_lock.py export`, then
+   `python tools/python_lock.py check`, and commit the exports.
+3. Review direct/transitive changes and require green CI at the completed head
+   before merge.
+
+If the bot's lock is incomplete, fall back to the owner decision of 2026-10-18:
+resolve the selected updates with the pinned uv in a dedicated branch
+(`uv lock -P PACKAGE==VERSION`), export, check, and link the bot proposal to its
+replacement. Never treat the exports as independent inputs or disable their
+drift check. `exclude-paths` applies to version updates only; security-update
+PRs may still need this fallback.
 
 ## SBOM and reproducibility evidence
 

@@ -73,7 +73,10 @@ sbom = ["cyclonedx-bom==7.5.0"]
 build = ["setuptools>=61.0", "wheel"]
 
 [tool.uv]
-required-version = "==0.12.18"
+# Lower bound only: Dependabot brings its own, newer uv and gives up on every
+# direct dependency when this names one exact version (#416). The exact version
+# for CI and local installs is UV_VERSION in tools/python_lock.py.
+required-version = ">=0.12.18"
 fork-strategy = "requires-python"
 
 # Floor 3.11 since 2026-11-05: PEP 619 schedules Python 3.10's end of life for
