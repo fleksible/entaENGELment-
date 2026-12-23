@@ -1,8 +1,8 @@
 name: CI Pipeline - entaENGELment Framework
 
-# Post-merge only: coverage upload and the gate CLI. Tests on all interpreters,
-# lint/types/SAST and the dependency audit live in test.yml, ci-python-quality.yml
-# and security-audit.yml; this workflow used to repeat all of them.
+# Post-merge only: the gate CLI. Tests with the coverage floor on all
+# interpreters, lint/types/SAST and the dependency audit live in test.yml,
+# ci-python-quality.yml and security-audit.yml.
 on:
   push:
     branches: ["main"]
@@ -16,34 +16,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  coverage:
-    name: Coverage Upload
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.11"
-          cache: 'pip'
-      - name: Install dependencies
-        uses: ./.github/actions/python-locked
-        with:
-          group: test
-      - name: Measure coverage
-        run: pytest --cov --cov-report=xml --cov-report=term
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-3.11
-        continue-on-error: true
-
   gate-policy:
     name: Gate Policy Validation
     runs-on: ubuntu-latest
