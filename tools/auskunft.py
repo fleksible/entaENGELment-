@@ -430,21 +430,33 @@ def schreibweisen(repo: Repo, begriff: str) -> list[str]:
     return list(eindeutig.values())
 
 
-def fundstelle(text: str, formen: list[str]) -> tuple[int | None, str]:
-    """Erste Zeile mit einer der Formen, im Original; lange Zeilen werden darum gekürzt."""
-    for nummer, zeile in enumerate(text.splitlines(), 1):
-        gefaltet = corpus_search.norm(zeile)
-        da = [f for f in formen if corpus_search.norm(f) in gefaltet]
-        if not da:
-            continue
-        if len(zeile.strip()) <= ZITAT_ZEICHEN:
-            return nummer, zeile.strip()
-        von, bis = corpus_search.line_match(zeile, "literal", da, collections.Counter())
-        ab = max(0, min(von - 80, len(zeile) - ZITAT_ZEICHEN))
-        schluss = max(bis, ab + ZITAT_ZEICHEN)
-        ausschnitt = zeile[ab:schluss].strip()
-        return nummer, f"{'… ' if ab else ''}{ausschnitt}{' …' if schluss < len(zeile) else ''}"
-    return None, ""
+class Muster:
+    """Findet eine der Formen im Text; auf Wunsch nur als ganzes Wort ("Liebe", nicht "blieben")."""
+
+    def __init__(self, formen: list[str], ganzes_wort: bool = False) -> None:
+        self.formen = sorted({corpus_search.norm(f) for f in formen}, key=len, reverse=True)
+        oder = "|".join(map(re.escape, self.formen))
+        self._regel = re.compile(rf"(?<!\w)(?:{oder})(?!\w)" if ganzes_wort else oder)
+
+    def in_suchform(self, gefaltet: str) -> re.Match[str] | None:
+        # Der Teilstring-Vergleich ist um Größenordnungen schneller als die Regel.
+        if not any(f in gefaltet for f in self.formen):
+            return None
+        return self._regel.search(gefaltet)
+
+    def fundstelle(self, text: str) -> tuple[int | None, str]:
+        """Erste Trefferzeile im Original; lange Zeilen werden um den Treffer gekürzt."""
+        for nummer, zeile in enumerate(text.splitlines(), 1):
+            if not (treffer := self.in_suchform(corpus_search.norm(zeile))):
+                continue
+            if len(zeile.strip()) <= ZITAT_ZEICHEN:
+                return nummer, zeile.strip()
+            von, bis = corpus_search.original_span(zeile, *treffer.span(), corpus_search.norm)
+            ab = max(0, min(von - 80, len(zeile) - ZITAT_ZEICHEN))
+            ende = max(bis, ab + ZITAT_ZEICHEN)
+            wortlaut = zeile[ab:ende].strip()
+            return nummer, f"{'… ' if ab else ''}{wortlaut}{' …' if ende < len(zeile) else ''}"
+        return None, ""
 
 
 # --- Antworten ---------------------------------------------------------------
@@ -618,7 +630,13 @@ def stand(repo: Repo, heute: date | None = None) -> str:
     )
 
 
-def spur(repo: Repo, begriff: str, nur: str | None = None, grenze: int = 40) -> str:
+def spur(
+    repo: Repo,
+    begriff: str,
+    nur: str | None = None,
+    grenze: int = 40,
+    ganzes_wort: bool = False,
+) -> str:
     """Wann ein Begriff in welche Datei kam, chronologisch und im damaligen Wortlaut."""
     begriff = begriff.strip()
     if not begriff:
@@ -626,12 +644,12 @@ def spur(repo: Repo, begriff: str, nur: str | None = None, grenze: int = 40) -> 
     if nur and nur not in {*RAEUME.values(), "Nichtraum"}:
         raise AuskunftError(f"Unbekannter Bereich '{nur}'. Möglich: {', '.join(RAEUME.values())}.")
     formen = schreibweisen(repo, begriff)
-    gesucht = [corpus_search.norm(f) for f in formen]
-    mit_treffer = {b for b, text in repo.suchform.items() if any(g in text for g in gesucht)}
+    muster = Muster(formen, ganzes_wort)
+    mit_treffer = {b for b, text in repo.suchform.items() if muster.in_suchform(text)}
     vorhanden = [
-        f
-        for f, g in zip(formen, gesucht, strict=True)
-        if any(g in t for t in repo.suchform.values())
+        form
+        for form in formen
+        if any(Muster([form], ganzes_wort).in_suchform(repo.suchform[b]) for b in mit_treffer)
     ]
 
     erste: dict[str, tuple[int, Commit, str, str]] = {}
@@ -663,9 +681,9 @@ def spur(repo: Repo, begriff: str, nur: str | None = None, grenze: int = 40) -> 
         "## Zuerst hier abgelegt",
         f"- {_herkunft_kurz(repo, commit)} · {damals}",
         f"  Commit: {commit.betreff}",
-        *_zitat(damals, *fundstelle(repo.inhalte[blob], formen)),
+        *_zitat(damals, *muster.fundstelle(repo.inhalte[blob])),
     ]
-    if verweis := repo.link(damals, fundstelle(repo.inhalte[blob], formen)[0], commit.sha):
+    if verweis := repo.link(damals, muster.fundstelle(repo.inhalte[blob])[0], commit.sha):
         zeilen.append(f"  {verweis}")
 
     rest = [(p, e) for p, e in folge[1:] if nur is None or raum(p) == nur]
@@ -677,7 +695,7 @@ def spur(repo: Repo, begriff: str, nur: str | None = None, grenze: int = 40) -> 
         zeilen.append(
             f"- {_herkunft_kurz(repo, commit)} · {raum(pfad)}{lage} · {pfad}{umzug}",
         )
-        zeilen += _zitat(pfad, *fundstelle(repo.inhalte[blob], formen))
+        zeilen += _zitat(pfad, *muster.fundstelle(repo.inhalte[blob]))
     if len(rest) > grenze:
         zeilen.append(f"… {len(rest) - grenze} weitere Dateien; mehr mit größerer Grenze.")
     return "\n".join(
@@ -685,6 +703,7 @@ def spur(repo: Repo, begriff: str, nur: str | None = None, grenze: int = 40) -> 
         + _fuss(
             repo,
             geschichts_grenze(repo),
+            *_teilwort_grenze(ganzes_wort),
             "Gleicher Wortlaut heißt nicht gleiche Bedeutung; Bedeutungswechsel zeigt nur die Lektüre.",
         )
     )
@@ -817,26 +836,32 @@ def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str
     )
 
 
-def suche(repo: Repo, begriff: str, grenze: int = 10) -> str:
+def _teilwort_grenze(ganzes_wort: bool) -> list[str]:
+    hinweis = "Auch Wortteile zählen als Treffer; nur ganze Wörter mit ganzes_wort (--wort)."
+    return [] if ganzes_wort else [hinweis]
+
+
+def suche(repo: Repo, begriff: str, grenze: int = 10, ganzes_wort: bool = False) -> str:
     """Wortlautsuche im Stand des Commits, gleiche Regel wie corpus_search --mode literal."""
     begriff = begriff.strip()
     if not begriff:
         raise AuskunftError("Bitte einen Begriff nennen.")
 
     def dateien(wort: str) -> list[str]:
-        gesucht = corpus_search.norm(wort)
+        muster = Muster([wort], ganzes_wort)
         return [
             pfad
             for pfad, blob in repo.baum.items()
-            if lesbar(pfad) and gesucht in repo.suchform.get(blob, "")
+            if lesbar(pfad) and muster.in_suchform(repo.suchform.get(blob, ""))
         ]
 
     rang = [*RAEUME.values(), "Nichtraum"]
     funde = sorted(dateien(begriff), key=lambda p: (rang.index(raum(p)), p))
+    muster = Muster([begriff], ganzes_wort)
     zeilen = [f"# Suche „{begriff}“: {len(funde)} Dateien", ""]
     for pfad in funde[:grenze]:
         zeilen.append(f"- {raum(pfad)} · {pfad}")
-        zeilen += _zitat(pfad, *fundstelle(repo.text(pfad) or "", [begriff]))
+        zeilen += _zitat(pfad, *muster.fundstelle(repo.text(pfad) or ""))
     if len(funde) > grenze:
         zeilen.append(f"… {len(funde) - grenze} weitere Dateien; mehr mit größerer Grenze.")
     for andere in schreibweisen(repo, begriff)[1:]:
@@ -846,6 +871,7 @@ def suche(repo: Repo, begriff: str, grenze: int = 10) -> str:
         zeilen
         + _fuss(
             repo,
+            *_teilwort_grenze(ganzes_wort),
             "Reihenfolge nach Bereich und Pfad, keine Wichtigkeit. Gezeigt ist je Datei die "
             "erste Stelle.",
         )
@@ -889,6 +915,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("begriff")
     p.add_argument("--nur", help=f"nur ein Bereich: {', '.join(RAEUME.values())}")
     p.add_argument("--grenze", type=int, default=40)
+    p.add_argument("--wort", action="store_true", help="nur als ganzes Wort")
     p = sub.add_parser("herkunft", help="Lebenslauf einer Datei")
     p.add_argument("pfad")
     p = sub.add_parser("offen", help="Offene VOIDs und nicht abgehakte Punkte")
@@ -896,6 +923,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("suche", help="Wortlautsuche im heutigen Stand")
     p.add_argument("begriff")
     p.add_argument("--grenze", type=int, default=10)
+    p.add_argument("--wort", action="store_true", help="nur als ganzes Wort")
     p = sub.add_parser("lesen", help="Originalzeilen einer Datei")
     p.add_argument("pfad")
     p.add_argument("--ab", type=int, default=1)
@@ -907,13 +935,13 @@ def main(argv: list[str] | None = None) -> int:
             case "stand":
                 print(stand(repo))
             case "spur":
-                print(spur(repo, args.begriff, args.nur, max(1, args.grenze)))
+                print(spur(repo, args.begriff, args.nur, max(1, args.grenze), args.wort))
             case "herkunft":
                 print(herkunft(repo, args.pfad))
             case "offen":
                 print(offen(repo, args.seit))
             case "suche":
-                print(suche(repo, args.begriff, max(1, args.grenze)))
+                print(suche(repo, args.begriff, max(1, args.grenze), args.wort))
             case "lesen":
                 print(lesen(repo, args.pfad, args.ab, args.bis))
     except AuskunftError as fehler:

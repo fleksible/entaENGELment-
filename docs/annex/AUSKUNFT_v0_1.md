@@ -36,7 +36,8 @@ make chronik-check    # entspricht die Seite dem Commit, den sie nennt?
 [ANNEX] `spur` sucht Umschriften (ü/ue, ß/ss) und die Schreibweisen der
 [Suchkarte](corpus_search_aliases_v0_1.json) mit, weil „zuerst abgelegt“ sonst falsch wäre,
 sobald ein Wort anfangs anders geschrieben war. Verwandte Begriffe sucht es nicht mit; das wäre
-eine Deutung. Für Suchfamilien, Zählungen und das private Korpus bleibt
+eine Deutung. Gefunden werden auch Wortteile: „Liebe“ steckt in „blieben“. `--wort` beschränkt auf
+ganze Wörter. Für Suchfamilien, Zählungen und das private Korpus bleibt
 [corpus_search](CORPUS_SEARCH_v0_1.md) zuständig.
 
 ## Anschluss für KI-Instanzen

@@ -198,6 +198,16 @@ class TestSpur:
         zeile = next(z for z in auskunft.spur(repo, "Brücke").splitlines() if "SYSTEM:" in z)
         assert "ungeprüfter Eingang" in zeile
 
+    def test_ganzes_wort_trennt_liebe_von_blieben(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        lang = "blieben " * 60 + "Liebe zuletzt"
+        w.commit("2026-01-02", "a", **{"a.md": "Sie blieben.\n", "b.md": f"{lang}\n"})
+        repo = Repo(w.ort)
+        for frage in (auskunft.spur, auskunft.suche):
+            assert "a.md" in frage(repo, "Liebe") and "Auch Wortteile" in frage(repo, "Liebe")
+            genau = frage(repo, "Liebe", ganzes_wort=True)
+            assert "a.md" not in genau and "Liebe zuletzt" in genau and "Wortteile" not in genau
+
     def test_abgeschnittenes_wird_gezaehlt(self, repo):
         assert "1 weitere Dateien" in auskunft.spur(repo, "Brücke", grenze=1)
 
@@ -393,6 +403,7 @@ class TestMcp:
             ("spur", {}, "Es fehlt: begriff"),
             ("spur", {"begriff": 3}, "als Text"),
             ("spur", {"begriff": "x", "grenze": True}, "ganze Zahl"),
+            ("suche", {"begriff": "x", "ganzes_wort": "ja"}, "true oder false"),
             ("lesen", {"pfad": "README.md", "schreiben": "ja"}, "Unbekannte Angabe"),
             ("lesen", {"pfad": "README.md", "ab": 5, "bis": 2}, "Zeilenbereich"),
             ("offen", {"seit": "gestern"}, "JJJJ-MM"),
@@ -461,7 +472,7 @@ class TestKommandozeile:
             ["spur", "Brücke", "--nur", "Inhalt"],
             ["herkunft", "docs/bruecke.md"],
             ["offen", "--seit", "2026-01"],
-            ["suche", "Brücke"],
+            ["suche", "Brücke", "--wort"],
             ["lesen", "README.md", "--ab", "1", "--bis", "1"],
         ):
             assert auskunft.main([*ort, *befehl]) == 0

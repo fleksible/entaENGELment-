@@ -36,15 +36,15 @@ fehlenden Dateien sind die beiden neuen Skill-Texte; der nächste `make chronik`
 | Behauptung | Gegenprobe | Ergebnis |
 |---|---|---|
 | PR-Nummern stimmen | alle erkannten gegen die GitHub-API | 342 erkannt, 0 falsch; 58 der 400 PRs ohne Nummer im Commit-Text bleiben leer |
-| „Zuerst abgelegt“ stimmt | 150 zufällige Wörter gegen `git log -S` | 147 gleich; 2 stehen früher nur in Paketlisten, die nicht durchsucht werden; 1 kam in einem Merge, den die Gegenprobe auslässt |
+| „Zuerst abgelegt“ stimmt | drei Stichproben zu je 150 Wörtern gegen `git log -S` | 439 gleich; 6 kamen in Merges, die die Gegenprobe auslässt; 5 stehen früher nur in Paketlisten, die nicht durchsucht werden |
 | Entstehungsdatum stimmt | 362 Dokumente gegen `git log --follow` | 361 gleicher Tag oder nur hier auffindbar; 1 Datei ist eine Kopie und trägt das Datum der Kopie |
 | Server spricht das Protokoll | offizieller Python-Client `mcp` 2.4.1 | beide Bauarten (2026-07-28 und 2025-11-25) verbunden und beantwortet |
-| Tests merken Fehler | 27 absichtlich eingebaute Fehler | alle bemerkt |
+| Tests merken Fehler | 28 absichtlich eingebaute Fehler | alle bemerkt |
 | Seite ist lesbar | als HTML gerendert, Handybreite | 684 Einträge, 373 relative Links, keiner tot |
 
-Die Gegenproben fanden vier eigene Fehler, die behoben sind: PR-Nummern aus Zweigen, die nicht
+Die Gegenproben fanden fünf eigene Fehler, die behoben sind: PR-Nummern aus Zweigen, die nicht
 direkt auf der Hauptlinie lagen; „zuerst“ bei anderer Schreibweise (Grueneisen vor Grüneisen);
-Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen wurde.
+Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen wurde; „Liebe“ traf auch „blieben“, dafür gibt es jetzt `--wort`.
 
 ## Nicht getan
 

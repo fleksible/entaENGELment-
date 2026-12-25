@@ -9,10 +9,10 @@ Frage das Repo, statt aus Erinnerung zu antworten:
 
 ```bash
 python3 tools/auskunft.py stand
-python3 tools/auskunft.py spur "<Begriff>" [--nur Inhalt]
+python3 tools/auskunft.py spur "<Begriff>" [--wort] [--nur Inhalt]
 python3 tools/auskunft.py herkunft <pfad>
 python3 tools/auskunft.py offen [--seit JJJJ-MM]
-python3 tools/auskunft.py suche "<Begriff>"
+python3 tools/auskunft.py suche "<Begriff>" [--wort]
 python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
 ```
 
@@ -22,7 +22,8 @@ python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
    `git fetch --unshallow` beziehungsweise `git fetch` ausführen und neu fragen.
 2. Steht in der Antwort „PyYAML fehlt“, `make install-dev` ausführen, falls die VOIDs für die
    Frage zählen. Alles andere braucht nur Python und Git.
-3. Vor einer Aussage über Bedeutung die Stelle mit `lesen` im Zusammenhang lesen. Ein Treffer
+3. Kurze Wörter mit `--wort` suchen, sonst zählen Wortteile mit („Liebe“ in „blieben“).
+4. Vor einer Aussage über Bedeutung die Stelle mit `lesen` im Zusammenhang lesen. Ein Treffer
    belegt nur den Wortlaut.
 
 ## Beim Weitergeben

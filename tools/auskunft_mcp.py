@@ -42,6 +42,7 @@ ANLEITUNG = (
 
 _TEXT = {"type": "string", "minLength": 1}
 _ZAHL = {"type": "integer", "minimum": 1}
+_GANZ = {"type": "boolean", "description": "Nur ganze Wörter: 'Liebe', nicht 'blieben'"}
 
 
 def _werkzeug(
@@ -83,6 +84,7 @@ WERKZEUGE = [
         begriff=_TEXT,
         nur={"type": "string", "enum": [*auskunft.RAEUME.values(), "Nichtraum"]},
         grenze=_ZAHL,
+        ganzes_wort=_GANZ,
     ),
     _werkzeug(
         "herkunft",
@@ -106,6 +108,7 @@ WERKZEUGE = [
         ("begriff",),
         begriff=_TEXT,
         grenze=_ZAHL,
+        ganzes_wort=_GANZ,
     ),
     _werkzeug(
         "lesen",
@@ -145,11 +148,17 @@ class Server:
         wege: dict[str, Callable[[], str]] = {
             "stand": lambda: auskunft.stand(self.repo()),
             "spur": lambda: auskunft.spur(
-                self.repo(), a["begriff"], a.get("nur"), a.get("grenze", 40)
+                self.repo(),
+                a["begriff"],
+                a.get("nur"),
+                a.get("grenze", 40),
+                a.get("ganzes_wort", False),
             ),
             "herkunft": lambda: auskunft.herkunft(self.repo(), a["pfad"]),
             "offen": lambda: auskunft.offen(self.repo(), a.get("seit")),
-            "suche": lambda: auskunft.suche(self.repo(), a["begriff"], a.get("grenze", 10)),
+            "suche": lambda: auskunft.suche(
+                self.repo(), a["begriff"], a.get("grenze", 10), a.get("ganzes_wort", False)
+            ),
             "lesen": lambda: auskunft.lesen(self.repo(), a["pfad"], a.get("ab", 1), a.get("bis")),
         }
         return wege[name]()
@@ -255,6 +264,9 @@ def pruefe_argumente(schema: dict[str, Any], argumente: Any) -> None:
         if felder[name]["type"] == "integer":
             if isinstance(wert, bool) or not isinstance(wert, int) or wert < 1:
                 raise auskunft.AuskunftError(f"'{name}' bitte als ganze Zahl ab 1.")
+        elif felder[name]["type"] == "boolean":
+            if not isinstance(wert, bool):
+                raise auskunft.AuskunftError(f"'{name}' bitte als true oder false.")
         elif not isinstance(wert, str):
             raise auskunft.AuskunftError(f"'{name}' bitte als Text.")
 
