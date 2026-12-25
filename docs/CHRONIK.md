@@ -2,7 +2,7 @@
 
 Was wann ins Haus kam. Jeder Eintrag führt mit einem Klick zum Original.
 
-Stand: `ea1be1fa202790c43646a0cd4802e2f7dc50c681` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/ea1be1fa202790c43646a0cd4802e2f7dc50c681...main)
+Stand: `11e11db2124de68505765eda4f1145724ff1399b` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/11e11db2124de68505765eda4f1145724ff1399b...main)
 
 - **Titel** sind die eigenen Überschriften der Dokumente, keine Zusammenfassungen.
 - **Datum** ist die erste Ablage in diesem Repo (es beginnt am 2025-09-13). Der Gedanke kann viel älter sein.
@@ -144,8 +144,8 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 19.01. · [FractalSense EntaENGELment Projekt - To-Do Liste](../Fractalsense/todo.md)
 - 19.01. · [FractalSense EntaENGELment - Benutzerhandbuch](../Fractalsense/user_manual.md)
 - 19.01. · [visual\_demonstration\_script.md](../Fractalsense/visual_demonstration_script.md)
-- 23.01. · [P4 Test Plan Index](../ark/p4/P4_TESTPLAN_INDEX.md) · [#72](https://github.com/fleksible/entaENGELment-/pull/72)
-- 23.01. · [Ark ⟦CephaloCamouflage⟧ — Hardware Requirements Summary](../hardware_requirements_summary.md) · [#72](https://github.com/fleksible/entaENGELment-/pull/72)
+- 23.01. · [P4 Test Plan Index](../ark/p4/P4_TESTPLAN_INDEX.md) · [#71](https://github.com/fleksible/entaENGELment-/pull/71)
+- 23.01. · [Ark ⟦CephaloCamouflage⟧ — Hardware Requirements Summary](../hardware_requirements_summary.md) · [#71](https://github.com/fleksible/entaENGELment-/pull/71)
 - 25.01. · [Sensor Architecture - Bill of Materials](sensors/bom.md) · [#83](https://github.com/fleksible/entaENGELment-/pull/83)
 
 **Offene Fragen aufgenommen** ([VOIDMAP](../VOIDMAP.yml))
@@ -959,7 +959,7 @@ Dazu Paket-Wartung: 15.
 
 </details>
 
-<details><summary>Übernommene Änderungen (7)</summary>
+<details><summary>Übernommene Änderungen (8)</summary>
 
 - 07.12. · [#486](https://github.com/fleksible/entaENGELment-/pull/486) Audit-Fixes #481 und #484 gemeinsam übernehmen
 - 07.12. · [#485](https://github.com/fleksible/entaENGELment-/pull/485) Einstieg reproduzierbar – make nutzt .venv automatisch
@@ -968,6 +968,7 @@ Dazu Paket-Wartung: 15.
 - 23.12. · [#505](https://github.com/fleksible/entaENGELment-/pull/505) feat(release): Release-Dateien über GitHub attestieren, mit Entscheidungsvorlage
 - 23.12. · [#506](https://github.com/fleksible/entaENGELment-/pull/506) docs(release): Changelog und Checkliste für v0.1.0-rc1
 - 25.12. · [#507](https://github.com/fleksible/entaENGELment-/pull/507) Chronik und Auskunft, das Repo erzählt seinen Weg im Wortlaut
+- 25.12. · [#508](https://github.com/fleksible/entaENGELment-/pull/508) Chronik nach #507 aufgefrischt
 
 </details>
 

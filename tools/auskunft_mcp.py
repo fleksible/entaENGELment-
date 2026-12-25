@@ -138,9 +138,10 @@ class Server:
     # --- Inhalt ---------------------------------------------------------------
 
     def repo(self) -> auskunft.Repo:
-        """Löst den Stand bei jeder Frage neu auf; nach einem Commit gilt sofort der neue."""
+        """Löst den Stand bei jeder Frage neu auf; neue Commits und nachgeladene Geschichte
+        gelten sofort."""
         frisch = auskunft.Repo(self.wurzel, self.ref)
-        if self._repo is None or self._repo.sha != frisch.sha:
+        if self._repo is None or self._repo.umfang != frisch.umfang:
             self._repo = frisch
         return self._repo
 

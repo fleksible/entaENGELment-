@@ -73,3 +73,25 @@ Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen 
 - `tools/auskunft.py`, `tools/auskunft_mcp.py`, `tools/chronik_seite.py`
 - `tests/unit/test_auskunft.py`
 - `docs/CHRONIK.md`, `docs/annex/AUSKUNFT_v0_1.md`
+
+## Nachtrag vom selben Tag
+
+#507 wurde übernommen, bevor die automatische Codex-Prüfung fertig war. Sie nannte danach drei
+Mängel, bei der Nachbesserung einen vierten. Alle ließen sich nachstellen und sind behoben:
+
+- **Neu belegter Pfad:** Wurde ein Dokument archiviert und am alten Ort ein neues angelegt, erbte
+  das neue dessen Datum. Im Repo betraf das `ci.yml` und `uv.lock`.
+- **Getrennte Wege auf zwei Zweigen:** Dateien wurden nicht je Zweig verfolgt. Dadurch nannte die
+  Chronik bei zwei Dokumenten PR #72 statt #71 (gleicher Tag, GitHub bestätigt #71). Berichtigt.
+- **Großes Ü:** „Überraschung“ fand ein früheres „Ueberraschung“ nicht, „überraschung“ schon.
+- **Laufender Server:** Nach `git fetch --unshallow` antwortete er bis zum Neustart weiter aus der
+  unvollständigen Geschichte.
+
+Gegenproben: Für alle Dateien endet der ermittelte Lebenslauf beim tatsächlichen heutigen Inhalt.
+Die Entstehungstage aller Dokumente stimmen mit `git log --follow` überein, bis auf die oben
+genannte Kopie und fünf Berichte, die dort fehlen, weil sie in Merges entstanden. 38 absichtlich
+eingebaute Fehler wurden alle bemerkt.
+
+Der Prüffehler lag darin, PR-Nummern nur je Commit mit GitHub zu vergleichen, nicht je Dokument.
+Ablauf-Lehre: Nach „Ready for review“ erst die Codex-Prüfung abwarten, dann übernehmen; die
+Pflichtchecks schließen sie nicht ein.
