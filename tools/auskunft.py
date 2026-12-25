@@ -958,13 +958,23 @@ def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
     return {p: punkte for p in gefragt if (punkte := _punkte(repo.text(p) or ""))}
 
 
-def _notiert(repo: Repo, pfad: str) -> dict[str, Commit]:
-    """Offener Punkt -> Commit, seit dem er in genau diesem Wortlaut ohne Pause offen steht."""
-    seit_wann: dict[str, Commit] = {}
+def _notiert(repo: Repo, pfad: str) -> dict[int, Commit]:
+    """Zeile eines offenen Punkts -> Commit, seit dem er in diesem Wortlaut ohne Pause offen steht.
+
+    Wortgleiche Punkte im selben Dokument werden der Reihe nach unterschieden.
+    """
+    bisher: dict[tuple[str, int], Commit] = {}
+    zeilen: dict[int, Commit] = {}
     for commit, a in repo.lebenslauf.get(pfad, ()):
-        punkte = _punkte(repo.inhalte.get(a.blob, ""))
-        seit_wann = {punkt: seit_wann.get(punkt, commit) for _, punkt in punkte}
-    return seit_wann
+        jetzt: dict[tuple[str, int], Commit] = {}
+        zeilen = {}
+        gleiche: collections.Counter[str] = collections.Counter()
+        for nummer, punkt in _punkte(repo.inhalte.get(a.blob, "")):
+            kennung = (punkt, gleiche[punkt])
+            gleiche[punkt] += 1
+            zeilen[nummer] = jetzt[kennung] = bisher.get(kennung, commit)
+        bisher = jetzt
+    return zeilen
 
 
 def _ort(pfad: str) -> str:
@@ -1027,7 +1037,7 @@ def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str
         if datum[pfad] >= grenze_datum:
             notiert = _notiert(repo, pfad)
             for nummer, punkt in alle[pfad]:
-                if punkt in notiert and (funde := seitdem(repo, notiert[punkt].sha, punkt)):
+                if nummer in notiert and (funde := seitdem(repo, notiert[nummer].sha, punkt)):
                     bewegt.setdefault(pfad, {})[nummer] = funde
     zeilen += ["", f"### Hier hat sich seitdem etwas getan: {sum(map(len, bewegt.values()))}"]
     zeilen.append(
@@ -1158,7 +1168,7 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     neu_offen = {}
     for pfad, punkte in offene_kaestchen(repo).items():
         notiert = _notiert(repo, pfad)
-        if anzahl := sum(ist_neu(notiert.get(punkt)) for _, punkt in punkte):
+        if anzahl := sum(ist_neu(notiert.get(nummer)) for nummer, _ in punkte):
             neu_offen[pfad] = anzahl
     zeilen += [
         "",

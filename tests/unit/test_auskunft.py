@@ -629,6 +629,17 @@ class TestSeitdem:
         assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
         assert "nicht abgehakt: 0 Punkte" in auskunft.seit(Repo(w.ort), "2026-02-02")
 
+    def test_wortgleiche_punkte_haben_je_ihren_eigenen_tag(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        eins = "# P\n\n- [ ] Wegen #7\n"
+        w.commit("2026-01-01", "a", **{"docs/p.md": eins})
+        w.commit("2026-01-02", "b (#7)", **{"docs/b.md": "# B\n"})
+        w.commit("2026-02-01", "c", **{"docs/p.md": eins + "\n## Später\n\n- [ ] Wegen #7\n"})
+        text = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "seitdem etwas getan: 1" in text
+        assert "> Z. 3: Wegen #7\n  seitdem: PR #7" in text and "> Z. 7: Wegen #7\n" in text
+        assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
+
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20
