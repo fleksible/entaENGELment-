@@ -307,8 +307,8 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 19.01. · [#70](https://github.com/fleksible/entaENGELment-/pull/70) Fix missing numba module import error
 - 23.01. · [#71](https://github.com/fleksible/entaENGELment-/pull/71) feat(p4): add P4 test plan, calibration/mapping receipts, manifest & overlay read-only contract
 - 23.01. · [#73](https://github.com/fleksible/entaENGELment-/pull/73) Resolve merge conflicts and align P4 receipts with manifest schema
-- 23.01. · [#74](https://github.com/fleksible/entaENGELment-/pull/74) chore: normalize YAML indentation for ARK\_OVL\_RO\_0001 (replace NBSP with ASCII spaces)
 - 23.01. · [#75](https://github.com/fleksible/entaENGELment-/pull/75) fix(p4): align evidence\_ref pointers with manifest schema#72
+- 24.01. · [#74](https://github.com/fleksible/entaENGELment-/pull/74) chore: normalize YAML indentation for ARK\_OVL\_RO\_0001 (replace NBSP with ASCII spaces)
 - 24.01. · [#72](https://github.com/fleksible/entaENGELment-/pull/72) fix(p4): align evidence\_ref pointers with manifest schema
 - 24.01. · [#77](https://github.com/fleksible/entaENGELment-/pull/77) Replace typing.List/Dict/Tuple annotations with built-in generics
 - 24.01. · [#78](https://github.com/fleksible/entaENGELment-/pull/78) fix(sec): harden verify\_pointers against directory traversal

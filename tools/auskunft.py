@@ -398,8 +398,14 @@ class Repo:
         """Commit -> PR, mit dem er auf die Hauptlinie kam. Ohne belegte Nummer fehlt er."""
         return self._ankunft[1]
 
+    def angekommen(self, commit: Commit) -> str:
+        """Tag, an dem der Commit die Hauptlinie erreichte; auf Zweigen kann er älter sein."""
+        return self._ankunft[2][commit.sha].ankunft
+
     @functools.cached_property
-    def _ankunft(self) -> tuple[list[tuple[Commit, int | None]], dict[str, int]]:
+    def _ankunft(
+        self,
+    ) -> tuple[list[tuple[Commit, int | None]], dict[str, int], dict[str, Commit]]:
         """Geht die Hauptlinie ab und ordnet zu, was mit jedem Schritt zum ersten Mal ankam.
 
         Merges tragen die Nummer im Betreff. Bei Squash steht sie als "(#N)" am Ende; das
@@ -409,12 +415,14 @@ class Repo:
         """
         gefunden: list[tuple[int, int | None]] = []
         zuordnung: dict[str, int] = {}
+        schritt: dict[str, Commit] = {}
         bekannt = 0
         for auf_linie in reversed(self.hauptlinie):
             dazu = self._vorfahren[auf_linie] & ~bekannt
             bekannt |= dazu
             for stelle in _stellen(dazu):  # innere Merges vor dem Schritt der Hauptlinie
                 commit = self.commits[stelle]
+                schritt[commit.sha] = self.nach_sha[auf_linie]
                 treffer = None
                 if len(commit.eltern) > 1 or commit.sha == auf_linie:
                     treffer = _MERGE_PR.match(commit.betreff)
@@ -434,7 +442,9 @@ class Repo:
                 gefunden.append((stelle, int(treffer[1])))
                 for neu in _stellen(bringt):
                     zuordnung.setdefault(self.commits[neu].sha, int(treffer[1]))
-        return [(self.commits[stelle], nr) for stelle, nr in sorted(gefunden)], zuordnung
+        folge = [(self.commits[stelle], nr) for stelle, nr in gefunden]
+        folge.sort(key=lambda e: schritt[e[0].sha].ankunft)
+        return folge, zuordnung, schritt
 
     @functools.cached_property
     def lebenslauf(self) -> dict[str, Lauf]:
@@ -473,19 +483,21 @@ class Repo:
         return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
 
     @functools.cached_property
-    def _umzuege(self) -> dict[str, dict[str, Commit]]:
-        """Früherer Pfad -> heutige Pfade der Dokumente, die dort lagen, mit deren Ankunft."""
-        umzuege: dict[str, dict[str, Commit]] = {}
+    def _umzuege(self) -> dict[str, list[tuple[Commit, str, Commit]]]:
+        """Früherer Pfad -> (Auszug, heutiger Pfad, Ankunft am heutigen Pfad)."""
+        umzuege: dict[str, list[tuple[Commit, str, Commit]]] = {}
         for pfad, schritte in self.lebenslauf.items():
             gezogen = [(commit, a.alt) for commit, a in schritte if a.art == "R" and a.alt]
-            for _, alt in gezogen:
-                umzuege.setdefault(alt, {})[pfad] = gezogen[-1][0]
+            for commit, alt in gezogen:
+                umzuege.setdefault(alt, []).append((commit, pfad, gezogen[-1][0]))
         return umzuege
 
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
         """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag, und seit wann."""
-        for neu, ankunft in self._umzuege.get(pfad, {}).items():
-            # Der Pfad kann mehrfach belegt gewesen sein; es zählt der Inhalt von damals.
+        for auszug, neu, ankunft in self._umzuege.get(pfad, []):
+            if self.kannte(damals, auszug.sha):
+                continue  # Was damals hier lag, kam erst nach diesem Umzug.
+            # Der Pfad kann inzwischen neu belegt worden sein; es zählt der Inhalt von damals.
             if self._blob(damals, pfad) in {a.blob for _, a in self.lebenslauf[neu]}:
                 return neu, ankunft
         return None
@@ -687,11 +699,11 @@ def geschichts_grenze(repo: Repo) -> str:
     )
 
 
-def _herkunft_kurz(repo: Repo, commit: Commit | None) -> str:
+def _herkunft_kurz(repo: Repo, commit: Commit | None, tag: str = "") -> str:
     if commit is None:
         return "Datum unbekannt"
     pr = repo.pr_von.get(commit.sha)
-    return f"{commit.datum} · {commit.sha[:8]}" + (f" · PR #{pr}" if pr else "")
+    return f"{tag or commit.datum} · {commit.sha[:8]}" + (f" · PR #{pr}" if pr else "")
 
 
 def _zitat(pfad: str, zeile: int | None, wortlaut: str) -> list[str]:
@@ -756,7 +768,8 @@ def stand(repo: Repo, heute: date | None = None) -> str:
     zeilen = ["# Wo steht das Repo?", "", "## Zuletzt übernommen (ohne Paket-Wartung)"]
     weg = [(c, nr) for c, nr in reversed(repo.uebernahmen) if not ist_wartung(pr_titel(c))]
     zeilen += [
-        f"- {c.ankunft} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}" for c, nr in weg[:8]
+        f"- {repo.angekommen(c)} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}"
+        for c, nr in weg[:8]
     ]
 
     zeilen += ["", "## Jüngste abgelegte Entscheidungen"]
@@ -1001,7 +1014,7 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
     merges = {nr: c for c, nr in reversed(repo.uebernahmen) if nr}
     for nr in dict.fromkeys(int(n) for n in _NUMMER.findall(wortlaut)):
         if (merge := merges.get(nr)) and not repo.kannte(damals, merge.sha):
-            funde.append(f"PR #{nr} übernommen ({merge.ankunft})")
+            funde.append(f"PR #{nr} übernommen ({repo.angekommen(merge)})")
     if kennungen := dict.fromkeys(_VOID.findall(wortlaut)):
         with contextlib.suppress(AuskunftError):  # Ohne lesbare VOIDMAP kein Hinweis.
             vorher = {v["id"]: v.get("status") for v in lade_voids(repo, damals)}
@@ -1014,9 +1027,9 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
     for pfad in dict.fromkeys(m.strip().rstrip("/") for m in _PFAD_IN_CODE.findall(wortlaut)):
         if pfad in repo.baum:
             if (da := repo.geburt.get(pfad)) and not repo.kannte(damals, da.sha):
-                funde.append(f"{_ort(pfad)} gibt es seit {da.ankunft}")
+                funde.append(f"{_ort(pfad)} gibt es seit {repo.angekommen(da)}")
         elif umzug := repo.wohin(damals, pfad):
-            funde.append(f"{pfad} liegt seit {umzug[1].ankunft} unter {_ort(umzug[0])}")
+            funde.append(f"{pfad} liegt seit {repo.angekommen(umzug[1])} unter {_ort(umzug[0])}")
     return funde
 
 
@@ -1096,9 +1109,10 @@ def _liste(zeilen: list[str], grenze: int, leer: str = "- nichts") -> list[str]:
 
 
 def _ablage_zeile(repo: Repo, pfad: str) -> str:
-    """Datum, PR und Titel; aus dem ungeprüften Eingang nur der Pfad."""
+    """Tag der Ankunft, PR und Titel; aus dem ungeprüften Eingang nur der Pfad."""
     name = pfad if raum(pfad) == "Eingang" else f"{titel(repo, pfad)} ({pfad})"
-    return f"- {_herkunft_kurz(repo, repo.geburt.get(pfad))} · {name}"
+    erster = repo.geburt[pfad]
+    return f"- {_herkunft_kurz(repo, erster, repo.angekommen(erster))} · {name}"
 
 
 @dataclass(frozen=True)
@@ -1129,7 +1143,7 @@ def vergleiche(repo: Repo, sha: str) -> Vergleich:
         else:
             verlegt.append(f"- {_ort(pfad)} · durch ein anderes Dokument ersetzt")
     rest = [p for p in repo.dokumente if p not in geblieben | ziele]
-    rest.sort(key=lambda p: (repo.geburt[p].datum, p), reverse=True)
+    rest.sort(key=lambda p: (repo.angekommen(repo.geburt[p]), p), reverse=True)
     kannte = {p: bool(sha) and repo.kannte(sha, repo.geburt[p].sha) for p in rest}
     return Vergleich(
         neu=[p for p in rest if not kannte[p]],
@@ -1162,7 +1176,7 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
         f"## Übernommen: {len(weg)}, dazu {len(dazu) - len(weg)} Paket-Wartungen",
         *_liste(
             [
-                f"- {c.ankunft} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}"
+                f"- {repo.angekommen(c)} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}"
                 for c, nr in weg
             ],
             grenze,

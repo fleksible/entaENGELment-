@@ -12,6 +12,7 @@ import io
 import itertools
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import date
@@ -736,6 +737,39 @@ class TestSeitdem:
         v = auskunft.vergleiche(r, auskunft._stand_vor(r, "2026-02-01"))
         assert v.neu == ["docs/c.md"] and v.verlegt == ["- docs/a.md · entfernt"]
         assert "seitdem etwas getan: 0" in auskunft.offen(r, heute=HEUTE)
+
+    def test_frueherer_umzug_mit_verbliebener_kopie_ist_nicht_neu(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20
+        w.commit("2026-01-01", "a", **{"docs/a.md": lang})
+        w.git("mv", "docs/a.md", "docs/b.md")
+        w.commit("2026-01-02", "umziehen")
+        w.commit("2026-01-03", "Kopie am alten Ort", **{"docs/a.md": lang})
+        w.commit("2026-02-01", "anderes", **{"docs/c.md": "# C\n"})
+        r = Repo(w.ort)
+        v = auskunft.vergleiche(r, auskunft._stand_vor(r, "2026-02-01"))
+        assert (v.neu, v.zurueckgeholt, v.geaendert, v.verlegt) == (["docs/c.md"], [], [], [])
+
+    def test_hinweis_und_liste_nennen_den_tag_der_ankunft_im_hauptstand(self, tmp_path):
+        """Auf Zweigen geschrieben und ineinander übernommen, lange bevor main davon weiß."""
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"README.md": "# A\n"})
+        w.git("switch", "-q", "-c", "aussen")
+        w.git("switch", "-q", "-c", "innen")
+        w.commit("2026-01-02", "geschrieben", **{"docs/b.md": "# B\n"})
+        w.git("switch", "-q", "aussen")
+        w.git("merge", "-q", "--no-ff", "innen", "-m", "Merge pull request #5 from x/innen",
+              tag="2026-01-03")  # fmt: skip
+        w.git("switch", "-q", "main")
+        w.commit("2026-02-01", "Punkt", **{"docs/p.md": "- [ ] #5 und `docs/b.md` ansehen\n"})
+        w.git("merge", "-q", "--no-ff", "aussen", "-m", "Merge pull request #6 from x/aussen",
+              tag="2026-03-01")  # fmt: skip
+        text = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "PR #5 übernommen (2026-03-01); docs/b.md gibt es seit 2026-03-01" in text
+        text = auskunft.seit(Repo(w.ort), "2026-02-15")
+        assert "- 2026-03-01 · PR #5 ·" in text
+        assert [nr for _, nr in Repo(w.ort).uebernahmen] == [None, None, 5, 6]
+        assert re.search(r"- 2026-03-01 · \w{8} · PR #5 · B \(docs/b.md\)", text)
 
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
