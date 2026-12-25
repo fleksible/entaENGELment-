@@ -423,7 +423,8 @@ class Repo:
                 if len(commit.eltern) > 1:
                     bringt = self._vorfahren[commit.sha] & dazu
                     bringt &= ~self._vorfahren.get(commit.eltern[0], 0)
-                    if bringt == 1 << stelle and commit.sha != auf_linie:
+                    leer = bringt == 1 << stelle and not commit.aenderungen
+                    if leer and commit.sha != auf_linie:
                         continue
                 gefunden.append((stelle, int(treffer[1])))
                 for neu in _stellen(bringt):
@@ -467,20 +468,20 @@ class Repo:
         return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
 
     @functools.cached_property
-    def _umzuege(self) -> dict[str, list[tuple[int, str]]]:
-        """Früherer Pfad -> (Stelle des Umzugs, heutiger Pfad desselben Dokuments)."""
-        umzuege: dict[str, list[tuple[int, str]]] = {}
+    def _umzuege(self) -> dict[str, list[tuple[int, str, Commit]]]:
+        """Früherer Pfad -> (Stelle des Auszugs, heutiger Pfad, Ankunft am heutigen Pfad)."""
+        umzuege: dict[str, list[tuple[int, str, Commit]]] = {}
         for pfad, schritte in self.lebenslauf.items():
-            for commit, a in schritte:
-                if a.art == "R" and a.alt:
-                    umzuege.setdefault(a.alt, []).append((self._stelle(commit.sha), pfad))
-        return {alt: sorted(liste) for alt, liste in umzuege.items()}
+            gezogen = [(commit, a.alt) for commit, a in schritte if a.art == "R" and a.alt]
+            for commit, alt in gezogen:
+                umzuege.setdefault(alt, []).append((self._stelle(commit.sha), pfad, gezogen[-1][0]))
+        return {alt: sorted(liste, key=lambda u: u[:2]) for alt, liste in umzuege.items()}
 
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
-        """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag."""
-        for stelle, neu in self._umzuege.get(pfad, []):
+        """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag, und seit wann."""
+        for stelle, neu, ankunft in self._umzuege.get(pfad, []):
             if not self.kannte(damals, self.commits[stelle].sha):
-                return neu, self.commits[stelle]
+                return neu, ankunft
         return None
 
     # --- Verweise -----------------------------------------------------------
@@ -1090,13 +1091,56 @@ def _liste(zeilen: list[str], grenze: int, leer: str = "- nichts") -> list[str]:
     return (zeilen[:grenze] or [leer]) + mehr
 
 
+def _ablage_zeile(repo: Repo, pfad: str) -> str:
+    """Datum, PR und Titel; aus dem ungeprüften Eingang nur der Pfad."""
+    name = pfad if raum(pfad) == "Eingang" else f"{titel(repo, pfad)} ({pfad})"
+    return f"- {_herkunft_kurz(repo, repo.geburt.get(pfad))} · {name}"
+
+
+@dataclass(frozen=True)
+class Vergleich:
+    """Ein früherer Stand gegen heute; jedes Markdown-Dokument steht an seiner Stelle."""
+
+    neu: list[str]
+    zurueckgeholt: list[str]
+    geaendert: list[str]
+    verlegt: list[str]  # fertige Zeilen: umgezogen, ersetzt, entfernt
+
+
+def vergleiche(repo: Repo, sha: str) -> Vergleich:
+    """Folgt dem Dokument, nicht dem Pfad. Ohne früheren Stand (sha leer) ist alles neu."""
+    frueher = Repo(repo.wurzel, sha).baum if sha else {}
+    geblieben, ziele, verlegt = set(), set(), []
+    for pfad in sorted(p for p in frueher if p.endswith(".md") and p != SEITE):
+        umzug = repo.wohin(sha, pfad)
+        if umzug and umzug[0] != pfad:
+            ziele.add(umzug[0])
+            anders = repo.baum[umzug[0]] != frueher[pfad]
+            zusatz = " · auch der Inhalt geändert" if anders else ""
+            verlegt.append(f"- {_ort(pfad)} → {_ort(umzug[0])}{zusatz}")
+        elif pfad not in repo.baum:
+            verlegt.append(f"- {_ort(pfad)} · entfernt")
+        elif frueher[pfad] in {a.blob for _, a in repo.lebenslauf[pfad]}:
+            geblieben.add(pfad)
+        else:
+            verlegt.append(f"- {_ort(pfad)} · durch ein anderes Dokument ersetzt")
+    rest = [p for p in repo.dokumente if p not in geblieben | ziele]
+    rest.sort(key=lambda p: (repo.geburt[p].datum, p), reverse=True)
+    kannte = {p: bool(sha) and repo.kannte(sha, repo.geburt[p].sha) for p in rest}
+    return Vergleich(
+        neu=[p for p in rest if not kannte[p]],
+        zurueckgeholt=[p for p in rest if kannte[p]],
+        geaendert=sorted(p for p in geblieben if repo.baum[p] != frueher[p]),
+        verlegt=verlegt,
+    )
+
+
 def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     """Was auf der Hauptlinie seit einem Tag dazukam, verglichen mit dem Stand davor."""
     ab = _tag(datum)
     sha = _stand_vor(repo, ab)
-    damals = Repo(repo.wurzel, sha) if sha else None
     zeilen = [f"# Was ist seit {ab} passiert?", ""]
-    if damals:
+    if sha:
         zeilen.append(
             f"Verglichen mit dem Hauptstand davor: Commit {sha[:10]} vom "
             f"{repo.nach_sha[sha].datum}."
@@ -1118,41 +1162,22 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
         ),
     ]
 
-    neue = [p for p in repo.dokumente if ist_neu(repo.geburt.get(p))]
-    neue.sort(key=lambda p: (repo.geburt[p].datum, p), reverse=True)
-    je_raum = {r: [p for p in neue if raum(p) == r] for r in RAEUME.values()}
-    zeilen += ["", f"## Neue Dokumente: {len(neue)}"]
-    for name, liste in je_raum.items():
-        if liste:
-            zeilen.append(f"{name} ({len(liste)}):")
-            zeilen += _liste(
-                [
-                    f"- {_herkunft_kurz(repo, repo.geburt[p])} · "
-                    + (p if name == "Eingang" else f"{titel(repo, p)} ({p})")
-                    for p in liste
-                ],
-                grenze,
-            )
-
-    if damals:
-        geaendert, verlegt = [], []
-        for pfad in sorted(p for p in damals.baum if p.endswith(".md") and p != SEITE):
-            umzug = repo.wohin(sha, pfad)
-            heute = umzug[0] if umzug else pfad
-            anders = repo.baum.get(heute) != damals.baum[pfad]
-            if heute != pfad:
-                zusatz = " · auch der Inhalt geändert" if anders else ""
-                verlegt.append(f"- {_ort(pfad)} → {_ort(heute)}{zusatz}")
-            elif pfad not in repo.baum:
-                verlegt.append(f"- {_ort(pfad)} · entfernt")
-            elif anders and not ist_neu(repo.geburt.get(pfad)):
-                geaendert.append(f"- {raum(pfad)} · {_ort(pfad)}")
+    v = vergleiche(repo, sha)
+    zeilen += ["", f"## Neue Dokumente: {len(v.neu)}"]
+    for name in RAEUME.values():
+        if liste := [_ablage_zeile(repo, p) for p in v.neu if raum(p) == name]:
+            zeilen += [f"{name} ({len(liste)}):", *_liste(liste, grenze)]
+    if v.zurueckgeholt:
+        zeilen += ["", f"## Zurückgeholte Dokumente: {len(v.zurueckgeholt)}"]
+        zeilen += _liste([_ablage_zeile(repo, p) for p in v.zurueckgeholt], grenze)
+    if sha:
+        geaendert = [f"- {raum(p)} · {_ort(p)}" for p in v.geaendert]
         zeilen += ["", f"## Geänderte Dokumente: {len(geaendert)}", *_liste(geaendert, grenze)]
-        zeilen += ["", f"## Umgezogen oder entfernt: {len(verlegt)}", *_liste(verlegt, grenze)]
+        zeilen += ["", f"## Umgezogen oder entfernt: {len(v.verlegt)}", *_liste(v.verlegt, grenze)]
 
     zeilen += ["", "## VOIDs"]
     try:
-        vorher = {v["id"]: v for v in lade_voids(damals)} if damals else {}
+        vorher = {v["id"]: v for v in lade_voids(repo, sha)} if sha else {}
         nachher = {v["id"]: v for v in lade_voids(repo)}
         voids = [
             f"- {k} · {vorher[k].get('status') if k in vorher else 'neu'} → {v.get('status')} · "

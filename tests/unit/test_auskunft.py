@@ -280,6 +280,23 @@ class TestHerkunft:
         assert r.pr_von[r.geburt["docs/innen.md"].sha] == 16  # PR im PR: der innere brachte es
         assert [nr for _, nr in r.uebernahmen] == [None, None, 16, 17]
 
+    def test_rueckfluss_mit_eigenem_inhalt_behaelt_seine_nummer(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"README.md": "# A\n"})
+        w.git("branch", "zweig")
+        w.commit("2026-01-02", "auf main", **{"docs/m.md": "# M\n"})
+        w.git("switch", "-q", "zweig")
+        w.commit("2026-01-03", "auf dem Zweig", **{"docs/z.md": "# Z\n"})
+        w.git("merge", "-q", "--no-ff", "--no-commit", "main")
+        w.commit("2026-01-04", "Merge pull request #15 from x/main", **{"docs/neu.md": "# Neu\n"})
+        w.git("switch", "-q", "main")
+        w.git("merge", "-q", "--no-ff", "zweig", "-m", "Merge pull request #17 from x/zweig",
+              tag="2026-01-05")  # fmt: skip
+        r = Repo(w.ort)
+        von = {p: r.pr_von.get(r.geburt[f"docs/{p}.md"].sha) for p in ("m", "z", "neu")}
+        assert von == {"m": None, "z": 17, "neu": 15}
+        assert [nr for _, nr in r.uebernahmen] == [None, None, 15, 17]
+
     def test_verlauf_folgt_dem_umzug(self, repo):
         text = auskunft.herkunft(repo, "docs/nachher.md")
         assert "umgezogen von docs/vorher.md" in text and "PR #6" in text
@@ -640,6 +657,45 @@ class TestSeitdem:
         assert "> Z. 3: Wegen #7\n  seitdem: PR #7" in text and "> Z. 7: Wegen #7\n" in text
         assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
 
+    def test_mehrfach_umgezogenes_nennt_die_ankunft_am_heutigen_ort(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20
+        w.commit("2026-01-01", "a", **{"docs/a.md": lang, "docs/p.md": "- [ ] `docs/a.md` lesen\n"})
+        for tag, von, nach in (("2026-02-01", "a", "b"), ("2026-03-01", "b", "c")):
+            w.git("mv", f"docs/{von}.md", f"docs/{nach}.md")
+            w.commit(tag, "umziehen")
+        text = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "docs/a.md liegt seit 2026-03-01 unter docs/c.md" in text
+
+    def test_zurueckgeholtes_wird_genannt(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"docs/a.md": "# A\n", "docs/b.md": "# B\n"})
+        w.git("rm", "-q", "docs/a.md")
+        w.commit("2026-01-02", "weg")
+        w.commit("2026-02-01", "wieder da", **{"docs/a.md": "# A\n"})
+        text = auskunft.seit(Repo(w.ort), "2026-02")
+        assert "## Neue Dokumente: 0" in text
+        assert "## Zurückgeholte Dokumente: 1\n- 2026-01-01 · " in text and "(docs/a.md)" in text
+
+    def test_ersetztes_und_doppelt_abgelegtes_steht_am_richtigen_ort(self, tmp_path):
+        """`ersetzt` bekommt ein fremdes Dokument; `doppelt` liegt auf zwei Zweigen gleich."""
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"docs/ersetzt.md": "# Alt\n\nEins.\n"})
+        w.git("switch", "-q", "-c", "z")
+        w.commit("2026-01-02", "z", **{"docs/doppelt.md": "# D\n", "docs/z.md": "# Z\n"})
+        w.git("switch", "-q", "main")
+        w.commit("2026-01-03", "main", **{"docs/doppelt.md": "# D\n"})
+        w.git("rm", "-q", "docs/ersetzt.md")
+        w.commit("2026-02-01", "weg")
+        w.commit("2026-02-02", "anderes", **{"docs/ersetzt.md": "# Ganz anders\n\nZwei.\n"})
+        w.git("merge", "-q", "--no-ff", "z", "-m", "Merge pull request #3 from x/z",
+              tag="2026-02-03")  # fmt: skip
+        r = Repo(w.ort)
+        v = auskunft.vergleiche(r, auskunft._stand_vor(r, "2026-02-01"))
+        assert sorted(v.neu) == ["docs/ersetzt.md", "docs/z.md"]
+        assert v.verlegt == ["- docs/ersetzt.md · durch ein anderes Dokument ersetzt"]
+        assert v.geaendert == v.zurueckgeholt == []
+
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20
@@ -655,6 +711,7 @@ class TestSeitdem:
         text = auskunft.seit(Repo(w.ort), "2026-02")
         assert "## Geänderte Dokumente: 1\n- Inhalt · docs/a.md" in text
         assert "- docs/fort.md → docs/hier.md · auch der Inhalt geändert" in text
+        assert "## Neue Dokumente: 0" in text and "Zurückgeholte" not in text
 
     def test_mehrere_fremde_anfaenge_enden(self, tmp_path):
         """Wurzel A holt nacheinander die ältere B und die jüngere C herein."""
