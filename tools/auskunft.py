@@ -67,7 +67,7 @@ RAEUME = {
     "configuration": "Daten",
 }
 
-_LINK = re.compile(r"(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+_LINK = re.compile(r"(?<!!)\[(?:\\.|[^\]\\])*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _CODEBLOCK = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.S | re.M)
 _PFAD_IN_CODE = re.compile(r"`([^`\n]+)`")
 _KAESTCHEN = re.compile(r"^\s*[-*] \[ \]\s*(?:☐\s*)?(\S.*)$")

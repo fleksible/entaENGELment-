@@ -308,7 +308,7 @@ class TestChronikSeite:
             {
                 "pyproject.toml": PYPROJECT,
                 "README.md": "# R\n[Chronik](docs/CHRONIK.md)\n",
-                "docs/a b (c).md": "# Leerzeichen & Klammern\n",
+                "docs/a b (c).md": "# Leerzeichen & [Klammern]\n",
                 "docs/decisions/DEC.yml": "title: Beschluss\n",
                 "x/y.md": "ohne Überschrift\n",
                 # Ziele der festen Links im Seitenkopf
@@ -343,7 +343,7 @@ class TestChronikSeite:
 
     def test_umgezogenes_steht_unter_seinem_ersten_datum(self, repo):
         januar = chronik_seite.Seite(repo).text().split("## Januar 2026")[1].split("\n## ")[0]
-        assert "- 02. · [Vorher](nachher.md)" in januar
+        assert "- 02.01. · [Vorher](nachher.md)" in januar
 
     def test_pausen_bleiben_sichtbar(self, tmp_path):
         w = Werkstatt(tmp_path / "r")

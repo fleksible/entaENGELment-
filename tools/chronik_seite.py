@@ -43,6 +43,11 @@ def monatsname(jjjj_mm: str) -> str:
     return f"{MONATE.split()[int(monat) - 1]} {jahr}"
 
 
+def tag(jjjj_mm_tt: str) -> str:
+    """ "13.01.", nicht "13.": Letzteres liest Markdown als nummerierte Liste."""
+    return f"{jjjj_mm_tt[8:]}.{jjjj_mm_tt[5:7]}."
+
+
 def klappe(name: str, zeilen: list[str]) -> list[str]:
     if not zeilen:
         return []
@@ -74,7 +79,7 @@ class Seite:
             commit = repo.geburt[pfad]
             fach = "Entscheidung" if pfad in akten else auskunft.raum(pfad)
             ziel = quote(posixpath.relpath(pfad, posixpath.dirname(SEITE)), safe="/.")
-            zeile = f"- {commit.datum[8:]}. · [{md(auskunft.titel(repo, pfad))}]({ziel})"
+            zeile = f"- {tag(commit.datum)} · [{md(auskunft.titel(repo, pfad))}]({ziel})"
             if pr := repo.pr_von.get(commit.sha):
                 zeile += f" · {self._pr_link(pr)}"
             self.monate[commit.datum[:7]][fach].append(zeile)
@@ -82,10 +87,10 @@ class Seite:
     def _voids(self) -> None:
         for void in auskunft.lade_voids(self.repo):
             for feld in ("created", "closed"):
-                tag = str(void.get(feld) or "")
-                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", tag):
-                    self.monate[tag[:7]][feld].append(
-                        f"- {tag[8:]}. · {void['id']} {md(str(void.get('title')))}"
+                wann = str(void.get(feld) or "")
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", wann):
+                    self.monate[wann[:7]][feld].append(
+                        f"- {tag(wann)} · {void['id']} {md(str(void.get('title')))}"
                     )
 
     def _pull_requests(self) -> None:
@@ -98,7 +103,7 @@ class Seite:
                 else f"[{commit.sha[:7]}]({self.repo.url}/commit/{commit.sha})"
             )
             self.monate[commit.datum[:7]][fach].append(
-                f"- {commit.datum[8:]}. · {verweis} {md(wort)}"
+                f"- {tag(commit.datum)} · {verweis} {md(wort)}"
             )
 
     def _pr_link(self, nummer: int) -> str:
