@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Auskunft (`tools/auskunft.py`): six read-only questions answered from Git history with verbatim
+  quotes, date, PR and commit; the same over MCP (`tools/auskunft_mcp.py`, `.mcp.json`) and as the
+  skill `repo-auskunft`. Contract: `docs/annex/AUSKUNFT_v0_1.md`.
+- `docs/CHRONIK.md`, a generated table of contents by date of arrival (`make chronik`), linked from
+  README, WELCOME and the master index.
+
 ## [0.1.0-rc1]
 
 First release candidate, dated by its tag. No earlier version was tagged or published. The entries

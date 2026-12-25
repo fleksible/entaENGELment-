@@ -25,6 +25,12 @@ Du musst dich nicht erst als Entwickler:in, Philosoph:in, Reviewer:in oder irgen
 - **Ich möchte sehen, wo das Projekt gerade steht.**
   Die [Repo-Übersicht](docs/intake/raw/REPOSITORY_ABGLEICH_v0_1.md) führt zum aktuellen Originalstand, zu offenen Entwürfen und zum Vergleich mit der Arbeitskopie.
 
+- **Ich möchte sehen, was wann dazukam.**  
+  Die [Chronik](docs/CHRONIK.md) ist das Inhaltsverzeichnis nach Entstehungszeit. Jeder Eintrag führt zum Original.
+
+- **Ich möchte dem Repo eine Frage stellen.**  
+  [Auskunft](docs/annex/AUSKUNFT_v0_1.md) erklärt, wie das geht, auch ohne Technik.
+
 - **Ich möchte wissen, ob das solide ist.**  
   Schau in [`tests/`](tests/), [`docs/audit/`](docs/audit/) und [`CLAUDE.md`](CLAUDE.md).
 

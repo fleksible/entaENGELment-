@@ -6,6 +6,9 @@
 
 Startpunkt des Masterindex. Enthält Struktur, narrative Einordnung und Links zu Canvas-Dokumenten.
 
+Alle Dokumente nach Entstehungszeit führt die erzeugte [Chronik](CHRONIK.md). Dieser Masterindex
+bleibt die von Hand geordnete Auswahl.
+
 ## Orbital Meta-Structure (Kern / Transit / Peripherie)
 
 - `docs/ORBIT_MODEL.md` — Modell & Kadenz
