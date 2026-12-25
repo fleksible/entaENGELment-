@@ -2,7 +2,7 @@
 
 Was wann ins Haus kam. Jeder Eintrag führt mit einem Klick zum Original.
 
-Stand: `1b785ad7adbe494d1c0eb2c55452eefd8b1b5c41` vom 2026-12-23 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/1b785ad7adbe494d1c0eb2c55452eefd8b1b5c41...main)
+Stand: `ea1be1fa202790c43646a0cd4802e2f7dc50c681` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/ea1be1fa202790c43646a0cd4802e2f7dc50c681...main)
 
 - **Titel** sind die eigenen Überschriften der Dokumente, keine Zusammenfassungen.
 - **Datum** ist die erste Ablage in diesem Repo (es beginnt am 2025-09-13). Der Gedanke kann viel älter sein.
@@ -28,7 +28,7 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - [September 2026](#september-2026): 4 Dokumente, 8 Prüfberichte
 - [Oktober 2026](#oktober-2026): 32 Dokumente, 1 Entscheidung, 45 Prüfberichte
 - [November 2026](#november-2026): 7 Dokumente, 1 Entscheidung, 18 Prüfberichte
-- [Dezember 2026](#dezember-2026): 2 Dokumente, 3 Prüfberichte
+- [Dezember 2026](#dezember-2026): 5 Dokumente, 4 Prüfberichte
 
 ## September 2025
 
@@ -939,12 +939,16 @@ Dazu Paket-Wartung: 15.
 
 - 23.12. · [INTAKE-2026-12-23-001 — Entscheidungsvorlage: Öffentlich prüfbare Nachweise v0.1](intake/records/INTAKE-2026-12-23-001.md) · [#505](https://github.com/fleksible/entaENGELment-/pull/505)
 - 23.12. · [RC-Vorprüfung — v0.1.0-rc1 — 2026-12-23](release/evidence/RC_PREFLIGHT_v0.1.0-rc1_2026-12-23.md) · [#506](https://github.com/fleksible/entaENGELment-/pull/506)
+- 25.12. · [Repo-Auskunft](../.agents/skills/repo-auskunft/SKILL.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
+- 25.12. · [Repo-Auskunft](../.claude/skills/repo-auskunft/SKILL.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
+- 25.12. · [Auskunft: dem Repo Fragen stellen (v0.1)](annex/AUSKUNFT_v0_1.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
 
-<details><summary>Prüfberichte (3)</summary>
+<details><summary>Prüfberichte (4)</summary>
 
 - 06.12. · [PR #480 — manual lock and export correction, 2026-12-06](audit/2026-12-06_pr480_lock_exports.md) · [#486](https://github.com/fleksible/entaENGELment-/pull/486)
 - 07.12. · [Report: Reproduzierbarer Einstieg](audit/2026-12-07_einstieg_quickstart.md) · [#485](https://github.com/fleksible/entaENGELment-/pull/485)
 - 23.12. · [Report: Gesamtprüfung Repo, Workflows und Abhängigkeiten](audit/2026-12-23_repo_review_ci_deps.md) · [#494](https://github.com/fleksible/entaENGELment-/pull/494)
+- 25.12. · [Report: Auskunft und Chronik](audit/2026-12-25_auskunft_chronik.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
 
 </details>
 
@@ -955,7 +959,7 @@ Dazu Paket-Wartung: 15.
 
 </details>
 
-<details><summary>Übernommene Änderungen (6)</summary>
+<details><summary>Übernommene Änderungen (7)</summary>
 
 - 07.12. · [#486](https://github.com/fleksible/entaENGELment-/pull/486) Audit-Fixes #481 und #484 gemeinsam übernehmen
 - 07.12. · [#485](https://github.com/fleksible/entaENGELment-/pull/485) Einstieg reproduzierbar – make nutzt .venv automatisch
@@ -963,6 +967,7 @@ Dazu Paket-Wartung: 15.
 - 23.12. · [#499](https://github.com/fleksible/entaENGELment-/pull/499) chore: Python-Exporte archivieren, Codecov-Upload entfernen
 - 23.12. · [#505](https://github.com/fleksible/entaENGELment-/pull/505) feat(release): Release-Dateien über GitHub attestieren, mit Entscheidungsvorlage
 - 23.12. · [#506](https://github.com/fleksible/entaENGELment-/pull/506) docs(release): Changelog und Checkliste für v0.1.0-rc1
+- 25.12. · [#507](https://github.com/fleksible/entaENGELment-/pull/507) Chronik und Auskunft, das Repo erzählt seinen Weg im Wortlaut
 
 </details>
 

@@ -64,7 +64,7 @@ Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen 
 
 ## Offene Punkte
 
-- [ ] ☐ Nach dem Merge einmal `make chronik` ausführen, damit die neuen Dateien aufgeführt sind.
+- [x] Nach dem Merge einmal `make chronik` ausgeführt (2026-12-25), die neuen Dateien sind aufgeführt.
 - [ ] ☐ Die überarbeiteten Release-Prüfungen vom 2026-12-23 sind noch nicht im Repo; dieser Zweig
   berührt `release.yml` nicht.
 
