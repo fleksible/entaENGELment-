@@ -42,6 +42,7 @@ ANLEITUNG = (
 
 _TEXT = {"type": "string", "minLength": 1}
 _ZAHL = {"type": "integer", "minimum": 1}
+_TAG = {"type": "string", "pattern": r"^\d{4}-\d{2}(-\d{2})?$"}
 _GANZ = {"type": "boolean", "description": "Nur ganze Wörter: 'Liebe', nicht 'blieben'"}
 
 
@@ -95,11 +96,22 @@ WERKZEUGE = [
         pfad=_TEXT,
     ),
     _werkzeug(
+        "seit",
+        "Was ist seither passiert?",
+        "Was seit einem Tag auf die Hauptlinie kam: Übernahmen, neue, geänderte und umgezogene "
+        "Dokumente, VOID-Statuswechsel, neu notierte offene Punkte. Für 'was ist passiert, seit "
+        "ich zuletzt da war'; relative Angaben vorher in ein Datum umrechnen.",
+        ("datum",),
+        datum=_TAG,
+        grenze=_ZAHL,
+    ),
+    _werkzeug(
         "offen",
         "Was ist offen?",
-        "Aktive VOIDs mit Schließweg und alle nie abgehakten Punkte aus Dokumenten. Ein "
-        "offenes Kästchen belegt nicht, dass der Punkt heute noch offen ist.",
-        seit={"type": "string", "pattern": r"^\d{4}-\d{2}(-\d{2})?$"},
+        "Aktive VOIDs mit Schließweg und alle nie abgehakten Punkte aus Dokumenten; vorangestellt "
+        "die Punkte, bei denen sich ein genannter PR, VOID oder Pfad seitdem verändert hat. Das "
+        "ist ein Hinweis zum Nachsehen, kein Beleg für erledigt.",
+        seit=_TAG,
     ),
     _werkzeug(
         "suche",
@@ -156,6 +168,7 @@ class Server:
                 a.get("ganzes_wort", False),
             ),
             "herkunft": lambda: auskunft.herkunft(self.repo(), a["pfad"]),
+            "seit": lambda: auskunft.seit(self.repo(), a["datum"], a.get("grenze", 30)),
             "offen": lambda: auskunft.offen(self.repo(), a.get("seit")),
             "suche": lambda: auskunft.suche(
                 self.repo(), a["begriff"], a.get("grenze", 10), a.get("ganzes_wort", False)

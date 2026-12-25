@@ -14,16 +14,17 @@ Werkzeug fasst nichts zusammen, bewertet nichts und schreibt nichts.
   jedes mit einem Klick zum Original.
 - **Fragen:** In einem Chat mit einer KI-Instanz, die Zugriff auf das Repo hat, genügt eine
   gewöhnliche Frage. Zum Beispiel: „Wie kam die Schwelle ins Repo?“, „Woher stammt dieses
-  Dokument?“, „Was ist seit Oktober offen geblieben?“ Die Instanz findet die Anleitung im Repo.
+  Dokument?“, „Was ist passiert, seit ich vor drei Wochen zuletzt da war?“ Die Instanz findet die Anleitung im Repo.
 
-## Die sechs Fragen
+## Die sieben Fragen
 
 | Frage | Befehl | Antwort |
 | --- | --- | --- |
 | Wo stehen wir? | `stand` | Letzte Übernahmen, Entscheidungen, offene VOIDs; ob der Klon hinter GitHub liegt |
 | Wie kam ein Wort hierher? | `spur "Grüneisen"` | Erste Ablage und jede weitere Datei, im damaligen Wortlaut |
 | Woher kommt diese Datei? | `herkunft docs/kenograms/LYRA.md` | Entstehung, Umzüge, Änderungen, wer sie nennt |
-| Was ist offen? | `offen` | Aktive VOIDs und nie abgehakte Punkte |
+| Was ist seither passiert? | `seit 2026-12-01` | Übernahmen, neue, geänderte und umgezogene Dokumente, VOID-Wechsel, neu notierte Punkte |
+| Was ist offen? | `offen` | Aktive VOIDs und nie abgehakte Punkte; zuerst die, bei denen sich etwas getan hat |
 | Wo steht etwas? | `suche "Membran"` | Dateien im heutigen Stand mit erster Fundstelle |
 | Was steht da genau? | `lesen WELCOME.md` | Originalzeilen, nummeriert |
 
@@ -40,9 +41,19 @@ eine Deutung. Gefunden werden auch Wortteile: „Liebe“ steckt in „blieben�
 ganze Wörter. Für Suchfamilien, Zählungen und das private Korpus bleibt
 [corpus_search](CORPUS_SEARCH_v0_1.md) zuständig.
 
+[ANNEX] `offen` stellt Punkte voran, bei denen sich das ausdrücklich Genannte verändert hat,
+nachdem der Punkt notiert wurde: Ein PR kam auf die Hauptlinie, ein VOID wechselte den Status, eine
+Datei entstand oder zog um. Verglichen wird die Abstammung der Commits, nicht das Datum. Das ist
+eine Feststellung über das Genannte. Ob der Punkt damit erledigt ist, entscheidet die Lektüre;
+abgehakt wird nichts.
+
+[ANNEX] `seit` vergleicht mit dem letzten Stand der Hauptlinie vor dem genannten Tag (Mitternacht
+UTC). Es zählt, wann etwas ankam, nicht wann es geschrieben wurde. Die Hauptlinie reicht dabei über
+den Neuanfang vom 17. Januar 2026 hinweg bis zum ersten Commit vom 13. September 2025.
+
 ## Anschluss für KI-Instanzen
 
-[ANNEX] `tools/auskunft_mcp.py` bietet dieselben sechs Fragen über das Model Context Protocol
+[ANNEX] `tools/auskunft_mcp.py` bietet dieselben sieben Fragen über das Model Context Protocol
 an, für Programme ohne Kommandozeile. Er braucht nur Python ab 3.11 und Git. Für die
 VOIDMAP in `stand` und `offen` kommt PyYAML dazu (`make install-dev`); fehlt es, steht das in der
 Antwort, der Rest bleibt vollständig.
@@ -73,6 +84,8 @@ zustandslose Fassung 2026-07-28.
   Gesprächen oder auf Papier war, sieht die Auskunft nicht.
 - **Gleiches Wort ist nicht gleiche Bedeutung.** Ein Wort darf hier mehrere Register tragen.
 - **Ein offenes Kästchen ist kein offener Punkt.** Es heißt nur: damals nicht abgehakt.
+- **Ein Hinweis „seitdem“ heißt nicht erledigt, und kein Hinweis heißt nicht: noch offen.** Er
+  entsteht nur, wo ein Punkt eine Nummer, einen VOID oder einen Pfad nennt.
 - **Kein Treffer heißt nicht: nie da gewesen.** Bilder, PDFs, Paketlisten (`uv.lock` u. ä.) und
   Dateien über 4 MiB werden nicht durchsucht.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,

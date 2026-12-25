@@ -18,6 +18,7 @@ Usage:
     python3 tools/auskunft.py stand
     python3 tools/auskunft.py spur "Grüneisen"
     python3 tools/auskunft.py herkunft docs/kenograms/LYRA.md
+    python3 tools/auskunft.py seit 2026-12-01
     python3 tools/auskunft.py offen
     python3 tools/auskunft.py suche "Schwelle"
     python3 tools/auskunft.py lesen WELCOME.md --ab 1 --bis 40
@@ -38,7 +39,7 @@ import subprocess
 import sys
 import tomllib
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
@@ -75,7 +76,11 @@ _KAESTCHEN = re.compile(r"^\s*[-*] \[ \]\s*(?:☐\s*)?(\S.*)$")
 _FOLGEZEILE = re.compile(r"^\s+(?![-*+] |\d+\. )\S")
 _MERGE_PR = re.compile(r"Merge (?:pull request|PR|dependency update) #(\d+)", re.I)
 _SQUASH_PR = re.compile(r"\(#(\d+)\)\s*$")
-_WARTUNG = re.compile(r"\bdeps\b|dependabot|\bbump\b|dependency update|python-lock", re.I)
+_NUMMER = re.compile(r"(?<![\w&])#(\d+)\b")
+_VOID = re.compile(r"\bVOID-(?:[A-Z]+-)?\d+\b")
+_WARTUNG = re.compile(
+    r"\bdeps\b|dependabot|\bbump\b|dependency update|python-lock\b.*\bupdates\b", re.I
+)
 
 
 class AuskunftError(ValueError):
@@ -161,6 +166,13 @@ def _vereint(laeufe: list[Lauf]) -> Lauf:
     return (wurzel, *sorted(rest, key=lambda s: s[0].datum))
 
 
+def _stellen(maske: int) -> Iterator[int]:
+    """Gesetzte Stellen einer Bitmaske, kleinste zuerst."""
+    while maske:
+        yield (maske & -maske).bit_length() - 1
+        maske &= maske - 1
+
+
 class Repo:
     """Ein Commit samt Vorgeschichte. Alles Teure wird höchstens einmal gelesen."""
 
@@ -237,6 +249,11 @@ class Repo:
     def text(self, pfad: str) -> str | None:
         return self.inhalte.get(self.baum.get(pfad, "")) if lesbar(pfad) else None
 
+    def text_damals(self, sha: str, pfad: str) -> str | None:
+        with contextlib.suppress(subprocess.CalledProcessError):
+            return self.inhalte.get(self._git("rev-parse", "--quiet", "--verify", f"{sha}:{pfad}"))
+        return None
+
     @functools.cached_property
     def url(self) -> str | None:
         """Kanonische Adresse aus pyproject.toml, damit die Seite in jedem Klon gleich ausfällt."""
@@ -259,7 +276,7 @@ class Repo:
 
     @functools.cached_property
     def commits(self) -> list[Commit]:
-        """Alle Commits, Vorgänger vor Nachfolger. Umbenennungen erkennt Git (-M).
+        """Alle Commits nach Zeit, Vorgänger vor Nachfolger. Umbenennungen erkennt Git (-M).
 
         Ein Merge zeigt nur, was er selbst entschieden hat, nicht das bloß Mitgebrachte.
         """
@@ -268,7 +285,7 @@ class Repo:
     def _lies_log(self, *auswahl: str) -> list[Commit]:
         roh = self._git_bytes(
             "log",
-            "--topo-order",
+            "--date-order",
             "--reverse",
             "--raw",
             "--no-abbrev",
@@ -321,51 +338,91 @@ class Repo:
         return self._git("rev-parse", "--is-shallow-repository") == "false"
 
     @functools.cached_property
-    def uebernahmen(self) -> list[tuple[Commit, int | None]]:
-        """Womit etwas auf die Hauptlinie kam, älteste zuerst, mit PR-Nummer soweit belegt.
+    def hauptlinie(self) -> list[str]:
+        """Stände der Hauptlinie, jüngster zuerst: immer der erste Vorgänger.
 
-        Merges tragen die Nummer im Betreff. Bei Squash steht sie als "(#N)" am Ende; das
-        zählt nur auf der Hauptlinie, denn auf Zweigen meint "(#N)" oft ein Issue. Fehlt sie,
-        bleibt die Nummer leer statt geraten.
+        Wurde ein neuer Anfang später mit älterer Geschichte zusammengeführt, endet dieser Weg
+        zu früh (hier am 2026-01-17). Dann geht es an jenem Merge in der älteren weiter.
         """
-        linie, sha = set(), self.sha
+        linie, sha = [], self.sha
         while sha in self.nach_sha:
-            linie.add(sha)
-            sha = next(iter(self.nach_sha[sha].eltern), "")
-        gefunden: list[tuple[Commit, int | None]] = []
-        for commit in self.commits:
-            auf_linie, ist_merge = commit.sha in linie, len(commit.eltern) > 1
-            treffer = _MERGE_PR.match(commit.betreff) if ist_merge or auf_linie else None
-            if not treffer and auf_linie:
-                treffer = _SQUASH_PR.search(commit.betreff)
-            if treffer:
-                gefunden.append((commit, int(treffer[1])))
-            elif auf_linie and not ist_merge:
-                gefunden.append((commit, None))
-        return gefunden
+            linie.append(sha)
+            eltern = self.nach_sha[sha].eltern
+            sha = eltern[0] if eltern else self._aelterer_anfang(linie)
+        return linie
+
+    def _aelterer_anfang(self, linie: list[str]) -> str:
+        wurzel = linie[-1]
+        if self.vollstaendig:  # Im flachen Klon sieht jeder Zweig wie ein eigener Anfang aus.
+            for sha in reversed(linie):
+                for eltern in self.nach_sha[sha].eltern[1:]:
+                    fremd = not self.kannte(eltern, wurzel)
+                    if fremd and self.nach_sha[eltern].datum <= self.nach_sha[sha].datum:
+                        return eltern
+        return ""
 
     @functools.cached_property
-    def pr_von(self) -> dict[str, int]:
-        """Commit -> PR, mit dem er übernommen wurde. Ohne Nummer im Betreff fehlt er."""
-        vorfahren: dict[str, int] = {}  # Mengen als Bitmasken über die Commit-Reihenfolge
+    def _vorfahren(self) -> dict[str, int]:
+        """Commit -> er selbst und alles davor, als Bitmaske über die Commit-Reihenfolge."""
+        vorfahren: dict[str, int] = {}
         for stelle, commit in enumerate(self.commits):
             maske = 1 << stelle
             for eltern in commit.eltern:
                 maske |= vorfahren.get(eltern, 0)
             vorfahren[commit.sha] = maske
+        return vorfahren
+
+    def kannte(self, damals: str, sha: str) -> bool:
+        """War `sha` im Stand `damals` schon enthalten? Zählt Abstammung, nicht Datum."""
+        eigene = self._vorfahren[sha]
+        return eigene & ~self._vorfahren[damals] == 0
+
+    @property
+    def uebernahmen(self) -> list[tuple[Commit, int | None]]:
+        """Womit etwas auf die Hauptlinie kam, älteste zuerst, mit PR-Nummer soweit belegt."""
+        return self._ankunft[0]
+
+    @property
+    def pr_von(self) -> dict[str, int]:
+        """Commit -> PR, mit dem er auf die Hauptlinie kam. Ohne belegte Nummer fehlt er."""
+        return self._ankunft[1]
+
+    @functools.cached_property
+    def _ankunft(self) -> tuple[list[tuple[Commit, int | None]], dict[str, int]]:
+        """Geht die Hauptlinie ab und ordnet zu, was mit jedem Schritt zum ersten Mal ankam.
+
+        Merges tragen die Nummer im Betreff. Bei Squash steht sie als "(#N)" am Ende; das
+        zählt nur auf der Hauptlinie, denn auf Zweigen meint "(#N)" oft ein Issue. Fehlt sie,
+        bleibt die Nummer leer statt geraten. PRs, die nur die Hauptlinie in einen Zweig
+        zurückholen, bringen nichts Neues und zählen nicht.
+        """
+        gefunden: list[tuple[int, int | None]] = []
         zuordnung: dict[str, int] = {}
-        for commit, nummer in self.uebernahmen:
-            if nummer is None:
-                continue
-            zuordnung.setdefault(commit.sha, nummer)
-            if len(commit.eltern) < 2:
-                continue
-            neu = vorfahren[commit.sha] & ~vorfahren.get(commit.eltern[0], 0)
-            while neu:
-                stelle = neu.bit_length() - 1
-                zuordnung.setdefault(self.commits[stelle].sha, nummer)
-                neu ^= 1 << stelle
-        return zuordnung
+        bekannt = 0
+        for auf_linie in reversed(self.hauptlinie):
+            dazu = self._vorfahren[auf_linie] & ~bekannt
+            bekannt |= dazu
+            for stelle in _stellen(dazu):  # innere Merges vor dem Schritt der Hauptlinie
+                commit = self.commits[stelle]
+                treffer = None
+                if len(commit.eltern) > 1 or commit.sha == auf_linie:
+                    treffer = _MERGE_PR.match(commit.betreff)
+                if not treffer and commit.sha == auf_linie:
+                    treffer = _SQUASH_PR.search(commit.betreff)
+                if not treffer:
+                    if commit.sha == auf_linie and len(commit.eltern) < 2:
+                        gefunden.append((stelle, None))
+                    continue
+                bringt = 1 << stelle
+                if len(commit.eltern) > 1:
+                    bringt = self._vorfahren[commit.sha] & dazu
+                    bringt &= ~self._vorfahren.get(commit.eltern[0], 0)
+                    if bringt == 1 << stelle and commit.sha != auf_linie:
+                        continue
+                gefunden.append((stelle, int(treffer[1])))
+                for neu in _stellen(bringt):
+                    zuordnung.setdefault(self.commits[neu].sha, int(treffer[1]))
+        return [(self.commits[stelle], nr) for stelle, nr in sorted(gefunden)], zuordnung
 
     @functools.cached_property
     def lebenslauf(self) -> dict[str, Lauf]:
@@ -402,6 +459,24 @@ class Repo:
     def geburt(self) -> dict[str, Commit]:
         """Pfad -> Commit, der das heutige Dokument (auch unter altem Namen) zuerst brachte."""
         return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
+
+    @functools.cached_property
+    def _umzuege(self) -> dict[str, list[tuple[int, str]]]:
+        """Früherer Pfad -> (Stelle des Umzugs, heutiger Pfad desselben Dokuments)."""
+        stelle = {c.sha: nummer for nummer, c in enumerate(self.commits)}
+        umzuege: dict[str, list[tuple[int, str]]] = {}
+        for pfad, schritte in self.lebenslauf.items():
+            for commit, a in schritte:
+                if a.art == "R" and a.alt:
+                    umzuege.setdefault(a.alt, []).append((stelle[commit.sha], pfad))
+        return {alt: sorted(liste) for alt, liste in umzuege.items()}
+
+    def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
+        """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag."""
+        for stelle, neu in self._umzuege.get(pfad, []):
+            if not self.kannte(damals, self.commits[stelle].sha):
+                return neu, self.commits[stelle]
+        return None
 
     # --- Verweise -----------------------------------------------------------
 
@@ -614,14 +689,19 @@ def _zitat(pfad: str, zeile: int | None, wortlaut: str) -> list[str]:
     return [f"  > {wortlaut}  (Z. {zeile}){hinweis if raum(pfad) == 'Eingang' else ''}"]
 
 
-def lade_voids(repo: Repo) -> list[dict[str, Any]]:
+def lade_voids(repo: Repo, sha: str | None = None) -> list[dict[str, Any]]:
+    """Einträge der VOIDMAP, heute oder in einem früheren Commit."""
     try:
         import yaml
     except ImportError as fehler:
         raise AuskunftError(
             "PyYAML fehlt, die VOIDMAP ist deshalb nicht lesbar. Abhilfe: make install-dev."
         ) from fehler
-    daten = yaml.safe_load(repo.text("VOIDMAP.yml") or "") or {}
+    text = repo.text("VOIDMAP.yml") if sha is None else repo.text_damals(sha, "VOIDMAP.yml")
+    try:
+        daten = yaml.safe_load(text or "") or {}
+    except yaml.YAMLError as fehler:
+        raise AuskunftError("Die VOIDMAP dieses Stands ist kein gültiges YAML.") from fehler
     return [v for v in daten.get("voids", []) if isinstance(v, dict) and v.get("id")]
 
 
@@ -874,27 +954,95 @@ def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
     return punkte
 
 
+def _notiert(repo: Repo, pfad: str, nummer: int) -> Commit | None:
+    """Commit, mit dem der offene Punkt in dieser Zeile in das Dokument kam."""
+    zeile = (repo.text(pfad) or "").splitlines()[nummer - 1].strip()
+    for commit, a in repo.lebenslauf.get(pfad, ()):
+        if zeile in (z.strip() for z in repo.inhalte.get(a.blob, "").splitlines()):
+            return commit
+    return None
+
+
+def _ort(pfad: str) -> str:
+    return "NICHTRAUM/quarantine/ (G5)" if pfad.startswith(GESPERRT) else pfad
+
+
+def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
+    """Was sich an dem, was ein Text ausdrücklich nennt, nach dem Commit `damals` getan hat.
+
+    Belegt nur die Veränderung am Genannten. Ob der Punkt damit erledigt ist, sagt das nicht.
+    """
+    funde = []
+    merges = {nr: c for c, nr in reversed(repo.uebernahmen) if nr}
+    for nr in dict.fromkeys(int(n) for n in _NUMMER.findall(wortlaut)):
+        if (merge := merges.get(nr)) and not repo.kannte(damals, merge.sha):
+            funde.append(f"PR #{nr} übernommen ({merge.datum})")
+    if kennungen := dict.fromkeys(_VOID.findall(wortlaut)):
+        with contextlib.suppress(AuskunftError):  # Ohne lesbare VOIDMAP kein Hinweis.
+            vorher = {v["id"]: v.get("status") for v in lade_voids(repo, damals)}
+            nachher = {v["id"]: v.get("status") for v in lade_voids(repo)}
+            funde += [
+                f"{k} damals {vorher[k]}, heute {nachher[k]}"
+                for k in kennungen
+                if k in vorher and k in nachher and vorher[k] != nachher[k]
+            ]
+    for pfad in dict.fromkeys(m.strip().rstrip("/") for m in _PFAD_IN_CODE.findall(wortlaut)):
+        if pfad in repo.baum:
+            if (da := repo.geburt.get(pfad)) and not repo.kannte(damals, da.sha):
+                funde.append(f"{_ort(pfad)} gibt es seit {da.datum}")
+        elif umzug := repo.wohin(damals, pfad):
+            funde.append(f"{pfad} liegt seit {umzug[1].datum} unter {_ort(umzug[0])}")
+    return funde
+
+
+def _tag(angabe: str) -> str:
+    """JJJJ-MM oder JJJJ-MM-TT als vollständiges Datum."""
+    if re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", angabe):
+        with contextlib.suppress(ValueError):
+            return date.fromisoformat(f"{angabe}-01"[:10]).isoformat()
+    raise AuskunftError("Das Datum bitte als JJJJ-MM oder JJJJ-MM-TT angeben.")
+
+
 def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str:
     heute = heute or datetime.now(UTC).date()
-    if seit and not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", seit):
-        raise AuskunftError("'seit' bitte als JJJJ-MM oder JJJJ-MM-TT angeben.")
+    grenze_datum = _tag(seit) if seit else ""
     zeilen = ["# Was ist offen?", "", "## VOIDs (Reihenfolge der VOIDMAP, keine Rangfolge)"]
     zeilen += _aktive_voids(repo, heute, mit_weg=True)
 
     alle = offene_kaestchen(repo)
     datum = {p: repo.geburt[p].datum if p in repo.geburt else "" for p in alle}
     folge = sorted(alle, key=lambda p: (datum[p], p), reverse=True)
-    ab = seit or (datum[folge[min(11, len(folge) - 1)]] if folge else "")
-    neu = [p for p in folge if datum[p] >= ab]
     zeilen += [
         "",
         f"## Nicht abgehakt in Dokumenten: {sum(map(len, alle.values()))} Punkte "
         f"in {len(alle)} Dateien",
-        f"Gezeigt ab {ab or 'Beginn'}, neueste zuerst.",
     ]
-    for pfad in neu:
+
+    bewegt: dict[str, dict[int, list[str]]] = {}
+    for pfad in folge:
+        if datum[pfad] >= grenze_datum:
+            for nummer, punkt in alle[pfad]:
+                notiert = _notiert(repo, pfad, nummer)
+                if notiert and (funde := seitdem(repo, notiert.sha, punkt)):
+                    bewegt.setdefault(pfad, {})[nummer] = funde
+    zeilen += ["", f"### Hier hat sich seitdem etwas getan: {sum(map(len, bewegt.values()))}"]
+    zeilen.append(
+        "Genanntes hat sich verändert. Ein Hinweis zum Nachsehen, kein Beleg für erledigt."
+    )
+    for pfad, punkte in bewegt.items():
         zeilen.append(f"- {datum[pfad]} · {raum(pfad)} · {pfad}")
-        zeilen += [f"  > Z. {nummer}: {punkt[:ZITAT_ZEICHEN]}" for nummer, punkt in alle[pfad]]
+        for nummer, punkt in alle[pfad]:
+            if nummer in punkte:
+                zeilen.append(f"  > Z. {nummer}: {punkt[:ZITAT_ZEICHEN]}")
+                zeilen.append(f"  seitdem: {'; '.join(punkte[nummer])}")
+
+    ab = grenze_datum or (datum[folge[min(11, len(folge) - 1)]] if folge else "")
+    neu = [p for p in folge if datum[p] >= ab]
+    zeilen += ["", "### Die übrigen", f"Gezeigt ab {ab or 'Beginn'}, neueste zuerst."]
+    for pfad in neu:
+        if rest := [(n, w) for n, w in alle[pfad] if n not in bewegt.get(pfad, {})]:
+            zeilen.append(f"- {datum[pfad]} · {raum(pfad)} · {pfad}")
+            zeilen += [f"  > Z. {nummer}: {punkt[:ZITAT_ZEICHEN]}" for nummer, punkt in rest]
     if len(neu) < len(folge):
         zeilen.append(f"… {len(folge) - len(neu)} ältere Dateien; mit --seit weiter zurück.")
     return "\n".join(
@@ -903,6 +1051,123 @@ def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str
             repo,
             "Ein offenes Kästchen heißt: damals nicht abgehakt. Ob es inzwischen erledigt "
             "wurde, weiß das Kästchen nicht; das bleibt im Einzelfall zu prüfen.",
+            "Hinweise entstehen nur, wo ein Punkt einen PR, einen VOID oder einen Dateipfad "
+            "nennt. Kein Hinweis heißt nicht: noch offen.",
+        )
+    )
+
+
+def _stand_vor(repo: Repo, tag: str) -> str:
+    """Letzter Stand der Hauptlinie vor dem Tag, leer wenn es keinen gibt.
+
+    Zählt das Commit-Datum: wann etwas ankam, nicht wann es geschrieben wurde.
+    """
+    grenze = datetime.fromisoformat(tag).replace(tzinfo=UTC).timestamp()
+    linie = repo.hauptlinie
+    zeiten = repo._git(
+        "log", "--no-walk=unsorted", "--stdin", "--format=%ct", eingabe="\n".join(linie).encode()
+    )
+    for sha, zeit in zip(linie, zeiten.split(), strict=True):
+        if int(zeit) < grenze:
+            return sha
+    return ""
+
+
+def _liste(zeilen: list[str], grenze: int, leer: str = "- nichts") -> list[str]:
+    mehr = [f"- … {len(zeilen) - grenze} weitere"] if len(zeilen) > grenze else []
+    return (zeilen[:grenze] or [leer]) + mehr
+
+
+def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
+    """Was auf der Hauptlinie seit einem Tag dazukam, verglichen mit dem Stand davor."""
+    ab = _tag(datum)
+    sha = _stand_vor(repo, ab)
+    damals = Repo(repo.wurzel, sha) if sha else None
+    zeilen = [f"# Was ist seit {ab} passiert?", ""]
+    if damals:
+        zeilen.append(
+            f"Verglichen mit dem Hauptstand davor: Commit {sha[:10]} vom "
+            f"{repo.nach_sha[sha].datum}."
+        )
+    else:
+        zeilen.append("Davor ist hier kein Stand sichtbar; gezeigt ist alles seit Beginn.")
+
+    def ist_neu(commit: Commit | None) -> bool:
+        return commit is not None and not (sha and repo.kannte(sha, commit.sha))
+
+    dazu = [(c, nr) for c, nr in reversed(repo.uebernahmen) if ist_neu(c)]
+    weg = [(c, nr) for c, nr in dazu if not ist_wartung(pr_titel(c))]
+    zeilen += [
+        "",
+        f"## Übernommen: {len(weg)}, dazu {len(dazu) - len(weg)} Paket-Wartungen",
+        *_liste(
+            [f"- {c.datum} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}" for c, nr in weg],
+            grenze,
+        ),
+    ]
+
+    neue = [p for p in repo.dokumente if ist_neu(repo.geburt.get(p))]
+    neue.sort(key=lambda p: (repo.geburt[p].datum, p), reverse=True)
+    je_raum = {r: [p for p in neue if raum(p) == r] for r in RAEUME.values()}
+    zeilen += ["", f"## Neue Dokumente: {len(neue)}"]
+    for name, liste in je_raum.items():
+        if liste:
+            zeilen.append(f"{name} ({len(liste)}):")
+            zeilen += _liste(
+                [
+                    f"- {_herkunft_kurz(repo, repo.geburt[p])} · "
+                    + (p if name == "Eingang" else f"{titel(repo, p)} ({p})")
+                    for p in liste
+                ],
+                grenze,
+            )
+
+    if damals:
+        geaendert, verlegt = [], []
+        for pfad in sorted(p for p in damals.baum if p.endswith(".md") and p != SEITE):
+            if umzug := repo.wohin(sha, pfad):
+                if umzug[0] != pfad:
+                    verlegt.append(f"- {_ort(pfad)} → {_ort(umzug[0])}")
+            elif pfad not in repo.baum:
+                verlegt.append(f"- {_ort(pfad)} · entfernt")
+            elif not ist_neu(repo.geburt.get(pfad)) and repo.baum[pfad] != damals.baum[pfad]:
+                geaendert.append(f"- {raum(pfad)} · {_ort(pfad)}")
+        zeilen += ["", f"## Geänderte Dokumente: {len(geaendert)}", *_liste(geaendert, grenze)]
+        zeilen += ["", f"## Umgezogen oder entfernt: {len(verlegt)}", *_liste(verlegt, grenze)]
+
+    zeilen += ["", "## VOIDs"]
+    try:
+        vorher = {v["id"]: v for v in lade_voids(damals)} if damals else {}
+        nachher = {v["id"]: v for v in lade_voids(repo)}
+        voids = [
+            f"- {k} · {vorher[k].get('status') if k in vorher else 'neu'} → {v.get('status')} · "
+            f"{v.get('title')}"
+            for k, v in nachher.items()
+            if k not in vorher or vorher[k].get("status") != v.get("status")
+        ]
+        voids += [f"- {k} · steht nicht mehr in der VOIDMAP" for k in vorher if k not in nachher]
+        zeilen += _liste(voids, grenze, "- kein Status hat sich geändert")
+    except AuskunftError as grund:
+        zeilen.append(f"- nicht lesbar: {grund}")
+
+    neu_offen = {
+        pfad: anzahl
+        for pfad, punkte in offene_kaestchen(repo).items()
+        if (anzahl := sum(ist_neu(_notiert(repo, pfad, nummer)) for nummer, _ in punkte))
+    }
+    zeilen += [
+        "",
+        f"## Seitdem notiert und nicht abgehakt: {sum(neu_offen.values())} Punkte",
+        *_liste([f"- {anzahl} · {pfad}" for pfad, anzahl in neu_offen.items()], grenze),
+    ]
+    return "\n".join(
+        zeilen
+        + _fuss(
+            repo,
+            "Offene und abgelehnte PRs, Issues und Gespräche stehen nur auf GitHub, nicht hier.",
+            "Der Tag beginnt um Mitternacht UTC. Aufgezählt wird, dass sich etwas geändert hat; "
+            "was es bedeutet, zeigt nur die Lektüre.",
+            *([] if repo.vollstaendig else [geschichts_grenze(repo)]),
         )
     )
 
@@ -989,6 +1254,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--wort", action="store_true", help="nur als ganzes Wort")
     p = sub.add_parser("herkunft", help="Lebenslauf einer Datei")
     p.add_argument("pfad")
+    p = sub.add_parser("seit", help="Was ist seit einem Tag passiert?")
+    p.add_argument("datum", help="JJJJ-MM-TT oder JJJJ-MM")
+    p.add_argument("--grenze", type=int, default=30)
     p = sub.add_parser("offen", help="Offene VOIDs und nicht abgehakte Punkte")
     p.add_argument("--seit", help="JJJJ-MM")
     p = sub.add_parser("suche", help="Wortlautsuche im heutigen Stand")
@@ -1009,6 +1277,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(spur(repo, args.begriff, args.nur, max(1, args.grenze), args.wort))
             case "herkunft":
                 print(herkunft(repo, args.pfad))
+            case "seit":
+                print(seit(repo, args.datum, max(1, args.grenze)))
             case "offen":
                 print(offen(repo, args.seit))
             case "suche":

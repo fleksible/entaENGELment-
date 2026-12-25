@@ -95,3 +95,39 @@ eingebaute Fehler wurden alle bemerkt.
 Der Prüffehler lag darin, PR-Nummern nur je Commit mit GitHub zu vergleichen, nicht je Dokument.
 Ablauf-Lehre: Nach „Ready for review“ erst die Codex-Prüfung abwarten, dann übernehmen; die
 Pflichtchecks schließen sie nicht ein.
+
+## Zweiter Nachtrag vom selben Tag: „seit“ und Hinweise bei offenen Punkten
+
+Auftrag Kevin/Fleks, 2026-12-25: #509 übernehmen (erledigt) und verwandte Verbesserungen, die bei
+der Begutachtung auffielen, gleich mitbauen.
+
+**Neu:**
+
+- `seit <Tag>` beantwortet „Was ist passiert, seit ich zuletzt da war?“: Übernahmen, neue, geänderte
+  und umgezogene Dokumente, VOID-Wechsel, neu notierte Punkte.
+- `offen` stellt Punkte voran, bei denen sich das Genannte seit der Notiz verändert hat. Anlass: Von
+  den Punkten, die am 25. Juni (154), 30. September (210) und 21. November (302) offen waren, findet
+  sich später nur einer als erledigt wieder, umformuliert in der Release-Checkliste. Die Liste
+  wächst also fast nur. Derzeit tragen 22 von 319 Punkten einen Hinweis.
+
+**Dabei gefundene eigene Fehler, behoben:**
+
+- Die Hauptlinie endete für das Werkzeug am 17. Januar 2026, weil dort ein neuer Anfang mit der
+  älteren Geschichte zusammengeführt wurde. In der Chronik fehlten deshalb 33 direkte Ablagen vom
+  ersten Commit (13. September 2025) bis zum 4. Januar 2026.
+- PRs, die nur `main` in einen Zweig zurückholten (#6, #7, #15, #16, #17, #21), galten als
+  Übernahmen. `REFACTOR_NOTES.md` trug dadurch die falsche Nummer #17; es kam ohne PR ins Haus.
+- #459 („Python-Lock-Audit“) galt als Paket-Wartung und fehlte in der Chronik.
+- Einträge standen im Januar 2026 nicht in zeitlicher Reihenfolge.
+
+**Gegenproben:**
+
+| Frage | Verfahren | Ergebnis |
+| --- | --- | --- |
+| Stimmen die Hinweise? | alle offenen Punkte mit PR-Nummer gegen die Übernahmezeit bei GitHub | 22 PR-Nennungen bestätigt, 0 falsch, 0 übersehen |
+| Stimmt `seit`? | 13 Stichtage: PRs gegen GitHub, Dokumente gegen `git diff` | Dokumentlisten gleich; PRs gleich bis auf den verschachtelten #74, der über einen anderen PR ankam |
+| Trägt jedes Dokument den richtigen PR? | 366 Dokumente einzeln gegen GitHub | 315 gleich, 17 auch dort ohne, 34 hier leer, weil die Nummer im Commit-Text fehlt; 0 falsch |
+| Merken die Tests Fehler? | 61 absichtlich eingebaute Fehler | zuerst 3 unbemerkt, Tests ergänzt, danach alle bemerkt |
+
+**Nicht getan:** kein Kästchen abgehakt, kein altes Dokument verändert. GOLD, Receipts, `NICHTRAUM/`
+und Workflows sind unberührt. Ein Hinweis heißt nicht erledigt; das bleibt Lektüre.

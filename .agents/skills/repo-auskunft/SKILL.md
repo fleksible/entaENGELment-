@@ -1,6 +1,6 @@
 ---
 name: repo-auskunft
-description: Beantwortet Fragen zur Herkunft und zum Stand von entaENGELment aus der Git-Geschichte, mit Originalzitat, Datum und Commit. Nutze dies bei Fragen wie „wie kam X ins Repo“, „woher stammt dieses Dokument“, „wo stehen wir“, „was ist offen geblieben“ und bevor du etwas aus Notizen oder Erinnerung als aktuellen Repo-Stand ausgibst.
+description: Beantwortet Fragen zur Herkunft und zum Stand von entaENGELment aus der Git-Geschichte, mit Originalzitat, Datum und Commit. Nutze dies bei Fragen wie „wie kam X ins Repo“, „woher stammt dieses Dokument“, „wo stehen wir“, „was ist seit … passiert“, „was ist offen geblieben“ und bevor du etwas aus Notizen oder Erinnerung als aktuellen Repo-Stand ausgibst.
 ---
 
 # Repo-Auskunft
@@ -11,6 +11,7 @@ Frage das Repo, statt aus Erinnerung zu antworten:
 python3 tools/auskunft.py stand
 python3 tools/auskunft.py spur "<Begriff>" [--wort] [--nur Inhalt]
 python3 tools/auskunft.py herkunft <pfad>
+python3 tools/auskunft.py seit <JJJJ-MM-TT>
 python3 tools/auskunft.py offen [--seit JJJJ-MM]
 python3 tools/auskunft.py suche "<Begriff>" [--wort]
 python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
@@ -25,6 +26,10 @@ python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
 3. Kurze Wörter mit `--wort` suchen, sonst zählen Wortteile mit („Liebe“ in „blieben“).
 4. Vor einer Aussage über Bedeutung die Stelle mit `lesen` im Zusammenhang lesen. Ein Treffer
    belegt nur den Wortlaut.
+
+5. Bei „seit ich zuletzt da war“ nach dem Tag fragen, falls er sich nicht ergibt, und `seit`
+   nutzen. Die Antwort zählt auf; was davon für die Person zählt, durch Lesen klären.
+6. Punkte mit „seitdem:“ einzeln nachsehen (`lesen`, `herkunft`), bevor sie als erledigt gelten.
 
 ## Beim Weitergeben
 
