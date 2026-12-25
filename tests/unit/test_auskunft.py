@@ -617,6 +617,18 @@ class TestSeitdem:
         assert "seitdem etwas getan: 1" in text
         assert "> Z. 5: Wegen #7\n  seitdem: PR #7" in text
 
+    def test_wieder_geoeffneter_punkt_zaehlt_ab_dem_wiederoeffnen(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        offen, zu = "# P\n\n- [ ] Wegen #7\n", "# P\n\n- [x] Wegen #7\n"
+        w.commit("2026-01-01", "a", **{"docs/p.md": offen})
+        w.commit("2026-01-02", "abgehakt", **{"docs/p.md": zu})
+        w.commit("2026-01-03", "b (#7)", **{"docs/b.md": "# B\n"})
+        w.commit("2026-02-01", "wieder offen", **{"docs/p.md": offen})
+        w.commit("2026-02-02", "sonst etwas", **{"docs/p.md": offen + "\nMehr.\n"})
+        assert "seitdem etwas getan: 0" in auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
+        assert "nicht abgehakt: 0 Punkte" in auskunft.seit(Repo(w.ort), "2026-02-02")
+
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20

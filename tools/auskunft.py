@@ -959,12 +959,12 @@ def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
 
 
 def _notiert(repo: Repo, pfad: str) -> dict[str, Commit]:
-    """Offener Punkt -> Commit, mit dem er in genau diesem Wortlaut in das Dokument kam."""
-    zuerst: dict[str, Commit] = {}
+    """Offener Punkt -> Commit, seit dem er in genau diesem Wortlaut ohne Pause offen steht."""
+    seit_wann: dict[str, Commit] = {}
     for commit, a in repo.lebenslauf.get(pfad, ()):
-        for _, punkt in _punkte(repo.inhalte.get(a.blob, "")):
-            zuerst.setdefault(punkt, commit)
-    return zuerst
+        punkte = _punkte(repo.inhalte.get(a.blob, ""))
+        seit_wann = {punkt: seit_wann.get(punkt, commit) for _, punkt in punkte}
+    return seit_wann
 
 
 def _ort(pfad: str) -> str:
