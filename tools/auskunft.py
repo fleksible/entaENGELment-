@@ -352,13 +352,16 @@ class Repo:
         return linie
 
     def _aelterer_anfang(self, linie: list[str]) -> str:
-        wurzel = linie[-1]
-        if self.vollstaendig:  # Im flachen Klon sieht jeder Zweig wie ein eigener Anfang aus.
-            for sha in reversed(linie):
-                for eltern in self.nach_sha[sha].eltern[1:]:
-                    fremd = not self.kannte(eltern, wurzel)
-                    if fremd and self.nach_sha[eltern].datum <= self.nach_sha[sha].datum:
-                        return eltern
+        """Eingeholte Geschichte, die früher begann als die bisherige Linie und nichts teilt."""
+        if not self.vollstaendig:  # Im flachen Klon sieht jeder Zweig wie ein Anfang aus.
+            return ""
+        begangen = sum(1 << self._stelle(sha) for sha in linie)
+        for sha in reversed(linie):
+            for eltern in self.nach_sha[sha].eltern[1:]:
+                erster = self.commits[next(_stellen(self._vorfahren[eltern]))]
+                eigenes = not self._vorfahren[eltern] & begangen
+                if eigenes and erster.datum < self.nach_sha[linie[-1]].datum:
+                    return eltern
         return ""
 
     @functools.cached_property
@@ -372,10 +375,13 @@ class Repo:
             vorfahren[commit.sha] = maske
         return vorfahren
 
+    def _stelle(self, sha: str) -> int:
+        """Platz in der Commit-Reihenfolge; jeder Commit steht hinter allen seinen Vorfahren."""
+        return self._vorfahren[sha].bit_length() - 1
+
     def kannte(self, damals: str, sha: str) -> bool:
         """War `sha` im Stand `damals` schon enthalten? Zählt Abstammung, nicht Datum."""
-        eigene = self._vorfahren[sha]
-        return eigene & ~self._vorfahren[damals] == 0
+        return bool(self._vorfahren[damals] >> self._stelle(sha) & 1)
 
     @property
     def uebernahmen(self) -> list[tuple[Commit, int | None]]:
@@ -463,12 +469,11 @@ class Repo:
     @functools.cached_property
     def _umzuege(self) -> dict[str, list[tuple[int, str]]]:
         """Früherer Pfad -> (Stelle des Umzugs, heutiger Pfad desselben Dokuments)."""
-        stelle = {c.sha: nummer for nummer, c in enumerate(self.commits)}
         umzuege: dict[str, list[tuple[int, str]]] = {}
         for pfad, schritte in self.lebenslauf.items():
             for commit, a in schritte:
                 if a.art == "R" and a.alt:
-                    umzuege.setdefault(a.alt, []).append((stelle[commit.sha], pfad))
+                    umzuege.setdefault(a.alt, []).append((self._stelle(commit.sha), pfad))
         return {alt: sorted(liste) for alt, liste in umzuege.items()}
 
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
@@ -937,30 +942,29 @@ def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
     return "\n".join(zeilen + _fuss(repo, geschichts_grenze(repo)))
 
 
+def _punkte(text: str) -> list[tuple[int, str]]:
+    """Offene Kästchen eines Textes; eingerückte Folgezeilen gehören zum selben Punkt."""
+    alle, treffer = text.splitlines(), []
+    for nummer, zeile in enumerate(alle, 1):
+        if fund := _KAESTCHEN.match(zeile):
+            folge = itertools.takewhile(_FOLGEZEILE.match, alle[nummer:])
+            treffer.append((nummer, " ".join([fund[1], *(z.strip() for z in folge)])))
+    return treffer
+
+
 def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
     """Nicht abgehakte Punkte je Dokument; Vorlagen, Eingang und Nichtraum bleiben draußen."""
-    punkte = {}
-    for pfad in repo.dokumente:
-        if raum(pfad) == "Eingang" or "template" in pfad.lower():
-            continue
-        alle, treffer = (repo.text(pfad) or "").splitlines(), []
-        for nummer, zeile in enumerate(alle, 1):
-            if fund := _KAESTCHEN.match(zeile):
-                # Eingerückte Folgezeilen gehören zum selben Punkt.
-                folge = itertools.takewhile(_FOLGEZEILE.match, alle[nummer:])
-                treffer.append((nummer, " ".join([fund[1], *(z.strip() for z in folge)])))
-        if treffer:
-            punkte[pfad] = treffer
-    return punkte
+    gefragt = [p for p in repo.dokumente if raum(p) != "Eingang" and "template" not in p.lower()]
+    return {p: punkte for p in gefragt if (punkte := _punkte(repo.text(p) or ""))}
 
 
-def _notiert(repo: Repo, pfad: str, nummer: int) -> Commit | None:
-    """Commit, mit dem der offene Punkt in dieser Zeile in das Dokument kam."""
-    zeile = (repo.text(pfad) or "").splitlines()[nummer - 1].strip()
+def _notiert(repo: Repo, pfad: str) -> dict[str, Commit]:
+    """Offener Punkt -> Commit, mit dem er in genau diesem Wortlaut in das Dokument kam."""
+    zuerst: dict[str, Commit] = {}
     for commit, a in repo.lebenslauf.get(pfad, ()):
-        if zeile in (z.strip() for z in repo.inhalte.get(a.blob, "").splitlines()):
-            return commit
-    return None
+        for _, punkt in _punkte(repo.inhalte.get(a.blob, "")):
+            zuerst.setdefault(punkt, commit)
+    return zuerst
 
 
 def _ort(pfad: str) -> str:
@@ -1021,9 +1025,9 @@ def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str
     bewegt: dict[str, dict[int, list[str]]] = {}
     for pfad in folge:
         if datum[pfad] >= grenze_datum:
+            notiert = _notiert(repo, pfad)
             for nummer, punkt in alle[pfad]:
-                notiert = _notiert(repo, pfad, nummer)
-                if notiert and (funde := seitdem(repo, notiert.sha, punkt)):
+                if punkt in notiert and (funde := seitdem(repo, notiert[punkt].sha, punkt)):
                     bewegt.setdefault(pfad, {})[nummer] = funde
     zeilen += ["", f"### Hier hat sich seitdem etwas getan: {sum(map(len, bewegt.values()))}"]
     zeilen.append(
@@ -1067,10 +1071,8 @@ def _stand_vor(repo: Repo, tag: str) -> str:
     zeiten = repo._git(
         "log", "--no-walk=unsorted", "--stdin", "--format=%ct", eingabe="\n".join(linie).encode()
     )
-    for sha, zeit in zip(linie, zeiten.split(), strict=True):
-        if int(zeit) < grenze:
-            return sha
-    return ""
+    davor = [(int(z), s) for s, z in zip(linie, zeiten.split(), strict=True) if int(z) < grenze]
+    return max(davor, key=lambda e: e[0], default=(0, ""))[1]
 
 
 def _liste(zeilen: list[str], grenze: int, leer: str = "- nichts") -> list[str]:
@@ -1125,12 +1127,15 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     if damals:
         geaendert, verlegt = [], []
         for pfad in sorted(p for p in damals.baum if p.endswith(".md") and p != SEITE):
-            if umzug := repo.wohin(sha, pfad):
-                if umzug[0] != pfad:
-                    verlegt.append(f"- {_ort(pfad)} → {_ort(umzug[0])}")
+            umzug = repo.wohin(sha, pfad)
+            heute = umzug[0] if umzug else pfad
+            anders = repo.baum.get(heute) != damals.baum[pfad]
+            if heute != pfad:
+                zusatz = " · auch der Inhalt geändert" if anders else ""
+                verlegt.append(f"- {_ort(pfad)} → {_ort(heute)}{zusatz}")
             elif pfad not in repo.baum:
                 verlegt.append(f"- {_ort(pfad)} · entfernt")
-            elif not ist_neu(repo.geburt.get(pfad)) and repo.baum[pfad] != damals.baum[pfad]:
+            elif anders and not ist_neu(repo.geburt.get(pfad)):
                 geaendert.append(f"- {raum(pfad)} · {_ort(pfad)}")
         zeilen += ["", f"## Geänderte Dokumente: {len(geaendert)}", *_liste(geaendert, grenze)]
         zeilen += ["", f"## Umgezogen oder entfernt: {len(verlegt)}", *_liste(verlegt, grenze)]
@@ -1150,11 +1155,11 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     except AuskunftError as grund:
         zeilen.append(f"- nicht lesbar: {grund}")
 
-    neu_offen = {
-        pfad: anzahl
-        for pfad, punkte in offene_kaestchen(repo).items()
-        if (anzahl := sum(ist_neu(_notiert(repo, pfad, nummer)) for nummer, _ in punkte))
-    }
+    neu_offen = {}
+    for pfad, punkte in offene_kaestchen(repo).items():
+        notiert = _notiert(repo, pfad)
+        if anzahl := sum(ist_neu(notiert.get(punkt)) for _, punkt in punkte):
+            neu_offen[pfad] = anzahl
     zeilen += [
         "",
         f"## Seitdem notiert und nicht abgehakt: {sum(neu_offen.values())} Punkte",

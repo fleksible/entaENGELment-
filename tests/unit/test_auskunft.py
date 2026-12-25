@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -601,6 +602,76 @@ class TestSeitdem:
         assert "PR #7" in text and "docs/z.md" in text and "docs/b.md" not in text
         spaeter = auskunft.seit(Repo(w.ort), "2026-03-06")
         assert "PR #8" in spaeter and "docs/squash.md" in spaeter and "PR #7" not in spaeter
+        assert "## Übernommen: 0" in auskunft.seit(Repo(w.ort), "2026-03-07")
+
+    def test_nachgetragener_verweis_zaehlt_ab_dem_nachtrag(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"docs/p.md": "# P\n\n- [ ] Weiterdenken\n- [ ] Wegen #7\n"})
+        w.commit("2026-01-02", "b (#7)", **{"docs/b.md": "# B\n"})
+        w.commit(
+            "2026-02-01",
+            "c",
+            **{"docs/p.md": "# P\n\n- [ ] Weiterdenken\n  sobald #7 da ist\n- [ ] Wegen #7\n"},
+        )
+        text = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "seitdem etwas getan: 1" in text
+        assert "> Z. 5: Wegen #7\n  seitdem: PR #7" in text
+
+    def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20
+        w.commit("2026-01-01", "a", **{"docs/a.md": lang, "docs/fort.md": lang + "Anders.\n"})
+        w.git("mv", "docs/a.md", "docs/b.md")
+        w.commit("2026-02-01", "hin")
+        w.git("mv", "docs/b.md", "docs/a.md")
+        w.git("mv", "docs/fort.md", "docs/hier.md")
+        w.commit("2026-02-02", "zurück")
+        assert "## Geänderte Dokumente: 0" in auskunft.seit(Repo(w.ort), "2026-02")
+        w.commit("2026-02-03", "ergänzt", **{"docs/a.md": lang + "Neu.\n"})
+        w.commit("2026-02-03", "ergänzt", **{"docs/hier.md": lang + "Anders.\nNeu.\n"})
+        text = auskunft.seit(Repo(w.ort), "2026-02")
+        assert "## Geänderte Dokumente: 1\n- Inhalt · docs/a.md" in text
+        assert "- docs/fort.md → docs/hier.md · auch der Inhalt geändert" in text
+
+    def test_mehrere_fremde_anfaenge_enden(self, tmp_path):
+        """Wurzel A holt nacheinander die ältere B und die jüngere C herein."""
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-02-01", "A", **{"a.md": "# A\n"})
+        for name, tag in (("B", "2026-01-01"), ("C", "2026-03-01")):
+            w.git("switch", "-q", "--orphan", name)
+            w.commit(tag, name, **{f"{name}.md": f"# {name}\n"})
+            w.git("switch", "-q", "main")
+            w.git("merge", "-q", "--no-ff", "--allow-unrelated-histories", name, "-m", f"Holt {name}",
+                  tag="2026-03-02")  # fmt: skip
+        r = Repo(w.ort)
+        linie = [r.nach_sha[s].betreff for s in itertools.islice(r.hauptlinie, 9)]
+        assert linie == ["Holt C", "Holt B", "A", "B"]  # C ist jünger: eingeholt, kein Anfang
+
+    def test_aeltere_geschichte_in_einem_zweig_ist_nicht_die_hauptlinie(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-02-01", "Wurzel", **{"a.md": "# A\n"})
+        w.git("switch", "-q", "--orphan", "fremd")
+        w.commit("2026-01-01", "fremd", **{"f.md": "# F\n"})
+        w.git("switch", "-q", "-c", "zweig", "main")
+        w.git("merge", "-q", "--no-ff", "--allow-unrelated-histories", "fremd", "-m", "Holt fremd",
+              tag="2026-02-02")  # fmt: skip
+        w.git("switch", "-q", "main")
+        w.git("merge", "-q", "--no-ff", "zweig", "-m", "Holt zweig", tag="2026-02-03")
+        r = Repo(w.ort)
+        assert [r.nach_sha[s].betreff for s in r.hauptlinie] == ["Holt zweig", "Wurzel"]
+
+    def test_neuanfang_neben_der_laufenden_hauptlinie(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "alt 1", **{"docs/a.md": "# A\n"})
+        w.git("switch", "-q", "--orphan", "neu")
+        w.commit("2026-01-10", "neu", **{"docs/n.md": "# N\n"})
+        w.git("switch", "-q", "main")
+        w.commit("2026-01-14", "alt 2", **{"docs/b.md": "# B\n"})
+        w.git("switch", "-q", "neu")
+        w.git("merge", "-q", "--no-ff", "--allow-unrelated-histories", "main", "-m", "Holt main",
+              tag="2026-01-17")  # fmt: skip
+        text = auskunft.seit(Repo(w.ort), "2026-01-15")
+        assert "vom 2026-01-14" in text and "docs/n.md" in text and "docs/b.md" not in text
 
     def test_seit_vor_beginn_und_nach_ende(self, werk):
         assert "Davor ist hier kein Stand sichtbar" in auskunft.seit(Repo(werk.ort), "2025-01")

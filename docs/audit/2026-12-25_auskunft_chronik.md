@@ -119,6 +119,10 @@ der Begutachtung auffielen, gleich mitbauen.
   Übernahmen. `REFACTOR_NOTES.md` trug dadurch die falsche Nummer #17; es kam ohne PR ins Haus.
 - #459 („Python-Lock-Audit“) galt als Paket-Wartung und fehlte in der Chronik.
 - Einträge standen im Januar 2026 nicht in zeitlicher Reihenfolge.
+- Codex fand in der ersten Fassung drei weitere Mängel, alle nachgestellt und behoben: Ein später
+  nachgetragener Verweis zählte ab dem ersten Wort des Punkts; ein hin- und zurückverschobenes
+  Dokument fehlte trotz geändertem Inhalt; bei mehreren hereingeholten fremden Anfängen endete die
+  Suche nach der Hauptlinie nie. Im Repo selbst trat keiner davon auf.
 
 **Gegenproben:**
 
@@ -127,7 +131,7 @@ der Begutachtung auffielen, gleich mitbauen.
 | Stimmen die Hinweise? | alle offenen Punkte mit PR-Nummer gegen die Übernahmezeit bei GitHub | 22 PR-Nennungen bestätigt, 0 falsch, 0 übersehen |
 | Stimmt `seit`? | 13 Stichtage: PRs gegen GitHub, Dokumente gegen `git diff` | Dokumentlisten gleich; PRs gleich bis auf den verschachtelten #74, der über einen anderen PR ankam |
 | Trägt jedes Dokument den richtigen PR? | 366 Dokumente einzeln gegen GitHub | 315 gleich, 17 auch dort ohne, 34 hier leer, weil die Nummer im Commit-Text fehlt; 0 falsch |
-| Merken die Tests Fehler? | 61 absichtlich eingebaute Fehler | zuerst 3 unbemerkt, Tests ergänzt, danach alle bemerkt |
+| Merken die Tests Fehler? | 65 absichtlich eingebaute Fehler | zwischendurch blieben einzelne unbemerkt; Tests ergänzt, am Ende alle bemerkt |
 
 **Nicht getan:** kein Kästchen abgehakt, kein altes Dokument verändert. GOLD, Receipts, `NICHTRAUM/`
 und Workflows sind unberührt. Ein Hinweis heißt nicht erledigt; das bleibt Lektüre.
