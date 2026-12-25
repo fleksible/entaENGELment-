@@ -11,6 +11,8 @@ Für den Anfang reicht: **Hier liegen Dinge.** Manche sind fertig, manche werden
 Du musst nichts installieren, keinen Code verstehen und auch nichts beitragen, um hier lesen zu dürfen.
 
 - **Einfach ankommen:** [WELCOME.md](WELCOME.md)
+- **Sehen, was wann dazukam:** [Chronik](docs/CHRONIK.md), das Inhaltsverzeichnis nach Entstehungszeit
+- **Dem Repo eine Frage stellen:** [Auskunft](docs/annex/AUSKUNFT_v0_1.md), zum Beispiel „Wie kam dieses Wort hierher?“
 - **Den Projektstand und die Arbeitskopie vergleichen:** [Repo-Übersicht](docs/intake/raw/REPOSITORY_ABGLEICH_v0_1.md)
 - **Die Grundidee verstehen:** [Willkommen bei entaENGELment](WELCOME.md#was-ist-entaengelment)
 - **Die frühere Analyse nachlesen:** [Repository-Essenz-Analyse von Januar 2026](REPOSITORY_ESSENZ_ANALYSE.md)

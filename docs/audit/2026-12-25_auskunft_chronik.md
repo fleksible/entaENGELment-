@@ -1,0 +1,75 @@
+# Report: Auskunft und Chronik
+
+**Datum:** 2026-12-25
+**Fokus:** Repo auskunftsfähig machen
+**Stand:** Basis `1b785ad` (main), Zweig `claude/auskunft-chronik`
+
+## Ziel
+
+Das Repo auf ein neues Niveau heben. Gewählt wurde die Lücke, die beim Durchgehen am größten
+war: Es dient als Inhaltsverzeichnis und Chronik, ließ sich so aber kaum benutzen.
+
+## Befund
+
+Ausgangspunkt war ein grüner Stand (`make verify`: 1433 Tests bestanden, 2 übersprungen). Kein
+Dokument enthielt einen toten relativen Link. Es fehlten die Wege:
+
+| Vom Eingang (README, WELCOME) aus anklickbar | vorher | nachher |
+|---|---|---|
+| Inhaltsdokumente unter `docs/` | 26 von 137 | 138 von 138 |
+| Prüfberichte | 3 von 133 | 133 von 133 |
+| alle Markdown-Dokumente ohne Nichtraum | 49 von 362 | 363 von 365 |
+
+ADR-0006, die Rollenaufteilung zwischen Mensch und Agenten, war von dort nicht erreichbar. Die zwei
+fehlenden Dateien sind die beiden neuen Skill-Texte; der nächste `make chronik` nimmt sie auf.
+
+## Aktionen
+
+- [x] `tools/auskunft.py`: sechs lesende Fragen an die Git-Geschichte, Antworten im Wortlaut
+- [x] `tools/chronik_seite.py` und `docs/CHRONIK.md`: Inhaltsverzeichnis nach Entstehungszeit
+- [x] `tools/auskunft_mcp.py`, `.mcp.json`: dieselben Fragen über MCP
+- [x] Skill `repo-auskunft` unter `.agents/skills/` und `.claude/skills/`
+- [x] Links in README, WELCOME und Masterindex; Vertrag `docs/annex/AUSKUNFT_v0_1.md`
+
+## Gegenproben
+
+| Behauptung | Gegenprobe | Ergebnis |
+|---|---|---|
+| PR-Nummern stimmen | alle erkannten gegen die GitHub-API | 342 erkannt, 0 falsch; 58 der 400 PRs ohne Nummer im Commit-Text bleiben leer |
+| „Zuerst abgelegt“ stimmt | drei Stichproben zu je 150 Wörtern gegen `git log -S` | 439 gleich; 6 kamen in Merges, die die Gegenprobe auslässt; 5 stehen früher nur in Paketlisten, die nicht durchsucht werden |
+| Entstehungsdatum stimmt | 362 Dokumente gegen `git log --follow` | 361 gleicher Tag oder nur hier auffindbar; 1 Datei ist eine Kopie und trägt das Datum der Kopie |
+| Server spricht das Protokoll | offizieller Python-Client `mcp` 2.4.1 | beide Bauarten (2026-07-28 und 2025-11-25) verbunden und beantwortet |
+| Tests merken Fehler | 28 absichtlich eingebaute Fehler | alle bemerkt |
+| Seite ist lesbar | als HTML gerendert, Handybreite | 684 Einträge, 373 relative Links, keiner tot |
+
+Die Gegenproben fanden fünf eigene Fehler, die behoben sind: PR-Nummern aus Zweigen, die nicht
+direkt auf der Hauptlinie lagen; „zuerst“ bei anderer Schreibweise (Grueneisen vor Grüneisen);
+Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen wurde; „Liebe“ traf auch „blieben“, dafür gibt es jetzt `--wort`.
+
+## Nicht getan
+
+- Kein Merge, kein Tag, kein Release, keine Änderung an GitHub-Einstellungen.
+- GOLD, Receipts, `NICHTRAUM/` und `INBOX/` sind unverändert.
+- Kein neuer Workflow und kein neues Gate. Die Chronik kann veralten; `stand` zählt dann, was fehlt.
+- Keine neue Abhängigkeit, `uv.lock` ist unverändert.
+- Keine Prioritäten für VOIDs vergeben (ADR-0006, D9).
+
+## Risiken
+
+- Das MCP-Protokoll wird weiterentwickelt. Die Hülle ist klein (unter 300 Zeilen) und kann durch
+  das offizielle SDK ersetzt werden, ohne die Antworten zu ändern.
+- Auffindbar heißt nicht verstanden. Die Zahl oben misst Klicks, keine Lesbarkeit.
+- Claude Code, Codex und Claude Desktop wurden nicht selbst angeschlossen; geprüft ist der
+  offizielle Client.
+
+## Offene Punkte
+
+- [ ] ☐ Nach dem Merge einmal `make chronik` ausführen, damit die neuen Dateien aufgeführt sind.
+- [ ] ☐ Die überarbeiteten Release-Prüfungen vom 2026-12-23 sind noch nicht im Repo; dieser Zweig
+  berührt `release.yml` nicht.
+
+## Artefakte
+
+- `tools/auskunft.py`, `tools/auskunft_mcp.py`, `tools/chronik_seite.py`
+- `tests/unit/test_auskunft.py`
+- `docs/CHRONIK.md`, `docs/annex/AUSKUNFT_v0_1.md`

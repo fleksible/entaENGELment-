@@ -299,6 +299,8 @@ Working Tree → make verify (port-lint · pytest · verify-pointers · claim-li
 | `receipt_lint.py` | Receipt-Schema (blocking im pre-commit) |
 | `metatron_check.py` | G4-Check: `FOKUS:`/`FOKUS-SWITCH:` im PR-Body |
 | `workflow_posture_check.py` | CI-Workflows deklarieren permissions+concurrency |
+| `auskunft.py stand\|spur\|herkunft\|offen\|suche\|lesen` | Herkunft und Stand aus der Git-Geschichte, im Wortlaut; vor Aussagen zum aktuellen Stand `stand` fragen (Skill `/repo-auskunft`, MCP: `auskunft_mcp.py`) |
+| `chronik_seite.py [--check]` | `docs/CHRONIK.md` erzeugen bzw. mit dem genannten Commit vergleichen (`make chronik`) |
 | `voids_backlog_gen.py [--check]` | `docs/voids_backlog.md` aus `VOIDMAP.yml` (re)generieren |
 | `voidmap_ui_drift_check.py` | UI-Mirror ↔ `VOIDMAP.yml` Drift |
 | `intake_add.py` / `intake_shadow_copy.py` | Calm Intake Layer |
@@ -357,4 +359,4 @@ wirklich blockieren: `docs/ci/WORKFLOW_MAP.md`.
 
 ---
 
-*Letzte Aktualisierung: 2026-10-28*
+*Letzte Aktualisierung: 2026-12-25*

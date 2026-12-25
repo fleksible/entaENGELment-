@@ -16,6 +16,9 @@
 | `status_verify.py` | Status-receipt re-check | `make status-verify` <!-- noqa: claim-lint --> |
 | `snapshot_guard.py` | Strict snapshot manifest of seeds/audit inputs | `make snapshot` |
 | `voids_backlog_gen.py` | Regenerate / drift-scan `docs/voids_backlog.md` | `make voids-backlog[-check]` |
+| `auskunft.py` | Answers where things came from, quoted from Git history (read-only) | (manual), skill `repo-auskunft` |
+| `auskunft_mcp.py` | The same six questions over MCP (stdio, stdlib only) | `.mcp.json` |
+| `chronik_seite.py` | Generate / compare `docs/CHRONIK.md` | `make chronik[-check]` |
 | `workflow_posture_check.py` | Workflow permissions + concurrency posture | `make workflow-posture-check` |
 | `pipeline_essentials.py` | Pipeline-essentials report | `make pipeline-essentials` |
 | `metatron_check.py` | FOKUS-marker guard (G4) for PR bodies | `metatron-guard.yml` |

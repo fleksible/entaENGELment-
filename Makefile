@@ -19,7 +19,7 @@ VENV_PY = $(if $(VIRTUAL_ENV),,$(shell test -x $(VENV)/bin/python && echo $(VENV
 PYRUN = $(if $(VENV_PY),$(VENV_PY) -m,)
 TOOLPY = $(or $(VENV_PY),$(PY))
 
-.PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint receipt-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify demo erk-drill erk-intake
+.PHONY: help install install-dev install-hooks test test-unit test-integration test-ethics coverage lint format type-check clean gate-test port-lint frame-lint voids-backlog voids-backlog-check voidmap-ui-drift-check pipeline-essentials workflow-posture-check verify verify-core verify-governance verify-js verify-all verify-pointers claim-lint receipt-lint verify-json status status-verify snapshot all deepjump benchmark-replay intake reentry-save reentry-verify chronik chronik-check demo erk-drill erk-intake
 
 help:
 	@echo "entaENGELment Framework - Development Commands"
@@ -79,6 +79,8 @@ help:
 	@echo "Docs:"
 	@echo "  make voids-backlog       Regenerate docs/voids_backlog.md from VOIDMAP.yml"
 	@echo "  make voids-backlog-check Verify docs/voids_backlog.md is in sync (exit 1 on drift)"
+	@echo "  make chronik             Regenerate docs/CHRONIK.md from Git history"
+	@echo "  make chronik-check       Compare docs/CHRONIK.md with the commit it names"
 	@echo "  make voidmap-ui-drift-check Verify ui-app VOIDMAP mirror (status/priority/title) matches VOIDMAP.yml"
 	@echo "  make pipeline-essentials  Report pipeline essentials and next expansion options"
 	@echo "  make workflow-posture-check Verify workflows declare permissions + concurrency (exit 1 on drift)"
@@ -220,6 +222,14 @@ voids-backlog:
 
 voids-backlog-check:
 	@$(TOOLPY) tools/voids_backlog_gen.py --check
+
+# Chronik: Inhaltsverzeichnis nach Entstehungszeit, erzeugt aus der Git-Geschichte.
+# Kein Gate: Neue Dokumente fehlen bis zum nächsten Lauf; `tools/auskunft.py stand` zählt sie.
+chronik:
+	@$(TOOLPY) tools/chronik_seite.py
+
+chronik-check:
+	@$(TOOLPY) tools/chronik_seite.py --check
 
 # Drift check: ensure ui-app/lib/voidmap-parser.ts mirrors VOIDMAP.yml statuses.
 voidmap-ui-drift-check:
