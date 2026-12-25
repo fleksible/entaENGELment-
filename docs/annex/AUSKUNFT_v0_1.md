@@ -47,8 +47,8 @@ Datei entstand oder zog um. Verglichen wird die Abstammung der Commits, nicht da
 eine Feststellung über das Genannte. Ob der Punkt damit erledigt ist, entscheidet die Lektüre;
 abgehakt wird nichts.
 
-[ANNEX] `seit` vergleicht mit dem letzten Stand der Hauptlinie vor dem genannten Tag (Mitternacht
-UTC). Es zählt, wann etwas ankam, nicht wann es geschrieben wurde. Die Hauptlinie reicht dabei über
+[ANNEX] `seit` vergleicht mit dem letzten Stand der Hauptlinie vor dem genannten Tag. Es zählt der
+Kalendertag, an dem etwas ankam, nicht wann es geschrieben wurde. Die Hauptlinie reicht dabei über
 den Neuanfang vom 17. Januar 2026 hinweg bis zum ersten Commit vom 13. September 2025.
 
 ## Anschluss für KI-Instanzen

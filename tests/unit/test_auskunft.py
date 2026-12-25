@@ -608,7 +608,7 @@ class TestSeitdem:
         w.git("switch", "-q", "-c", "z")
         w.commit("2026-01-02", "lange liegen geblieben", **{"docs/z.md": "# Z\n"})
         w.git("switch", "-q", "main")
-        w.commit("2026-02-01", "b", **{"docs/b.md": "# B\n"})
+        w.commit("2026-02-01", "b", **{"docs/b.md": "# B\n\n- [ ] Wegen #8\n"})
         w.git("merge", "-q", "--no-ff", "z", "-m", "Merge pull request #7 from x/z",
               tag="2026-03-05")  # fmt: skip
         w.schreibe("docs/squash.md", "# Squash\n")
@@ -618,8 +618,13 @@ class TestSeitdem:
         text = auskunft.seit(Repo(w.ort), "2026-03-01")
         assert "PR #7" in text and "docs/z.md" in text and "docs/b.md" not in text
         spaeter = auskunft.seit(Repo(w.ort), "2026-03-06")
-        assert "PR #8" in spaeter and "docs/squash.md" in spaeter and "PR #7" not in spaeter
+        assert (
+            "- 2026-03-06 · PR #8" in spaeter
+            and "docs/squash.md" in spaeter
+            and "PR #7" not in spaeter
+        )
         assert "## Übernommen: 0" in auskunft.seit(Repo(w.ort), "2026-03-07")
+        assert "PR #8 übernommen (2026-03-06)" in auskunft.offen(Repo(w.ort), heute=HEUTE)
 
     def test_nachgetragener_verweis_zaehlt_ab_dem_nachtrag(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
@@ -717,6 +722,20 @@ class TestSeitdem:
             w.commit(tag, name, **{f"docs/{name}.md": f"# {name}\n"})
         text = auskunft.seit(Repo(w.ort), "2026-02")
         assert "## Übernommen: 0" in text and "## Neue Dokumente: 0" in text
+
+    def test_neu_belegter_pfad_fuehrt_nicht_zum_falschen_dokument(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        punkt = {"docs/p.md": "- [ ] `docs/a.md` lesen\n"}
+        w.commit("2026-01-01", "a", **{"docs/a.md": "# Alt\n\nEins.\n", **punkt})
+        w.git("rm", "-q", "docs/a.md")
+        w.commit("2026-02-01", "weg")
+        w.commit("2026-02-02", "fremd", **{"docs/a.md": "# Fremd\n\n" + "Ganz anders.\n" * 9})
+        w.git("mv", "docs/a.md", "docs/c.md")
+        w.commit("2026-02-03", "umziehen")
+        r = Repo(w.ort)
+        v = auskunft.vergleiche(r, auskunft._stand_vor(r, "2026-02-01"))
+        assert v.neu == ["docs/c.md"] and v.verlegt == ["- docs/a.md · entfernt"]
+        assert "seitdem etwas getan: 0" in auskunft.offen(r, heute=HEUTE)
 
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")

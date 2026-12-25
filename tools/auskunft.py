@@ -99,7 +99,8 @@ class Aenderung:
 class Commit:
     sha: str
     eltern: tuple[str, ...]
-    datum: str  # Autorendatum, JJJJ-MM-TT
+    datum: str  # Autorendatum, JJJJ-MM-TT: wann es geschrieben wurde
+    ankunft: str  # Commit-Datum: wann es hier ankam (weicht bei Squash und Rebase ab)
     wer: str
     betreff: str
     text: str
@@ -249,10 +250,13 @@ class Repo:
     def text(self, pfad: str) -> str | None:
         return self.inhalte.get(self.baum.get(pfad, "")) if lesbar(pfad) else None
 
-    def text_damals(self, sha: str, pfad: str) -> str | None:
+    def _blob(self, sha: str, pfad: str) -> str:
         with contextlib.suppress(subprocess.CalledProcessError):
-            return self.inhalte.get(self._git("rev-parse", "--quiet", "--verify", f"{sha}:{pfad}"))
-        return None
+            return self._git("rev-parse", "--quiet", "--verify", f"{sha}:{pfad}")
+        return ""
+
+    def text_damals(self, sha: str, pfad: str) -> str | None:
+        return self.inhalte.get(self._blob(sha, pfad))
 
     @functools.cached_property
     def url(self) -> str | None:
@@ -294,13 +298,13 @@ class Repo:
             *auswahl,
             "--no-ext-diff",
             "--root",
-            "--format=%x1e%H%x1f%P%x1f%as%x1f%an%x1f%s%x1f%b%x1d",
+            "--format=%x1e%H%x1f%P%x1f%as%x1f%cs%x1f%an%x1f%s%x1f%b%x1d",
             self.sha,
         ).decode("utf-8", errors="replace")
         ergebnis = []
         for block in roh.split("\x1e")[1:]:
             kopf, _, rest = block.partition("\x1d")
-            sha, eltern, datum, wer, betreff, text = kopf.split("\x1f", 5)
+            sha, eltern, datum, ankunft, wer, betreff, text = kopf.split("\x1f", 6)
             felder = [f for f in rest.lstrip("\n").split("\0") if f.strip("\n")]
             aenderungen, i = [], 0
             while i < len(felder):
@@ -321,6 +325,7 @@ class Repo:
                     sha,
                     tuple(eltern.split()),
                     datum,
+                    ankunft,
                     wer,
                     betreff,
                     text.strip(),
@@ -468,19 +473,20 @@ class Repo:
         return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
 
     @functools.cached_property
-    def _umzuege(self) -> dict[str, list[tuple[int, str, Commit]]]:
-        """Früherer Pfad -> (Stelle des Auszugs, heutiger Pfad, Ankunft am heutigen Pfad)."""
-        umzuege: dict[str, list[tuple[int, str, Commit]]] = {}
+    def _umzuege(self) -> dict[str, dict[str, Commit]]:
+        """Früherer Pfad -> heutige Pfade der Dokumente, die dort lagen, mit deren Ankunft."""
+        umzuege: dict[str, dict[str, Commit]] = {}
         for pfad, schritte in self.lebenslauf.items():
             gezogen = [(commit, a.alt) for commit, a in schritte if a.art == "R" and a.alt]
-            for commit, alt in gezogen:
-                umzuege.setdefault(alt, []).append((self.stelle(commit.sha), pfad, gezogen[-1][0]))
-        return {alt: sorted(liste, key=lambda u: u[:2]) for alt, liste in umzuege.items()}
+            for _, alt in gezogen:
+                umzuege.setdefault(alt, {})[pfad] = gezogen[-1][0]
+        return umzuege
 
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
         """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag, und seit wann."""
-        for stelle, neu, ankunft in self._umzuege.get(pfad, []):
-            if not self.kannte(damals, self.commits[stelle].sha):
+        for neu, ankunft in self._umzuege.get(pfad, {}).items():
+            # Der Pfad kann mehrfach belegt gewesen sein; es zählt der Inhalt von damals.
+            if self._blob(damals, pfad) in {a.blob for _, a in self.lebenslauf[neu]}:
                 return neu, ankunft
         return None
 
@@ -627,8 +633,8 @@ def stand_angaben(repo: Repo, heute: date | None = None) -> dict[str, Any]:
     commit = repo.nach_sha[repo.sha]
     angaben: dict[str, Any] = {
         "commit": repo.sha,
-        "datum": commit.datum,
-        "alter_tage": (heute - date.fromisoformat(commit.datum)).days,
+        "datum": commit.ankunft,
+        "alter_tage": (heute - date.fromisoformat(commit.ankunft)).days,
         "geschichte_ab": min(c.datum for c in repo.commits),
         "geschichte_vollstaendig": repo.vollstaendig,
         "uncommittet": len(repo._git("status", "--porcelain").splitlines()),
@@ -750,7 +756,7 @@ def stand(repo: Repo, heute: date | None = None) -> str:
     zeilen = ["# Wo steht das Repo?", "", "## Zuletzt übernommen (ohne Paket-Wartung)"]
     weg = [(c, nr) for c, nr in reversed(repo.uebernahmen) if not ist_wartung(pr_titel(c))]
     zeilen += [
-        f"- {c.datum} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}" for c, nr in weg[:8]
+        f"- {c.ankunft} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}" for c, nr in weg[:8]
     ]
 
     zeilen += ["", "## Jüngste abgelegte Entscheidungen"]
@@ -995,7 +1001,7 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
     merges = {nr: c for c, nr in reversed(repo.uebernahmen) if nr}
     for nr in dict.fromkeys(int(n) for n in _NUMMER.findall(wortlaut)):
         if (merge := merges.get(nr)) and not repo.kannte(damals, merge.sha):
-            funde.append(f"PR #{nr} übernommen ({merge.datum})")
+            funde.append(f"PR #{nr} übernommen ({merge.ankunft})")
     if kennungen := dict.fromkeys(_VOID.findall(wortlaut)):
         with contextlib.suppress(AuskunftError):  # Ohne lesbare VOIDMAP kein Hinweis.
             vorher = {v["id"]: v.get("status") for v in lade_voids(repo, damals)}
@@ -1008,9 +1014,9 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
     for pfad in dict.fromkeys(m.strip().rstrip("/") for m in _PFAD_IN_CODE.findall(wortlaut)):
         if pfad in repo.baum:
             if (da := repo.geburt.get(pfad)) and not repo.kannte(damals, da.sha):
-                funde.append(f"{_ort(pfad)} gibt es seit {da.datum}")
+                funde.append(f"{_ort(pfad)} gibt es seit {da.ankunft}")
         elif umzug := repo.wohin(damals, pfad):
-            funde.append(f"{pfad} liegt seit {umzug[1].datum} unter {_ort(umzug[0])}")
+            funde.append(f"{pfad} liegt seit {umzug[1].ankunft} unter {_ort(umzug[0])}")
     return funde
 
 
@@ -1077,18 +1083,10 @@ def offen(repo: Repo, seit: str | None = None, heute: date | None = None) -> str
 
 
 def _stand_vor(repo: Repo, tag: str) -> str:
-    """Letzter Stand der Hauptlinie vor dem Tag, leer wenn es keinen gibt.
-
-    Zählt das Commit-Datum: wann etwas ankam, nicht wann es geschrieben wurde.
-    """
-    grenze = datetime.fromisoformat(tag).replace(tzinfo=UTC).timestamp()
-    linie = repo.hauptlinie
-    zeiten = repo._git(
-        "log", "--no-walk=unsorted", "--stdin", "--format=%ct", eingabe="\n".join(linie).encode()
-    )
-    davor = [s for s, z in zip(linie, zeiten.split(), strict=True) if int(z) < grenze]
+    """Letzter Stand der Hauptlinie vor dem Tag, leer wenn es keinen gibt."""
+    davor = [sha for sha in repo.hauptlinie if repo.nach_sha[sha].ankunft < tag]
     # Neben einem Neuanfang lief die ältere Linie weiter; sie hat Vorrang.
-    alt = (s for s in davor if repo.kannte(s, linie[-1]))
+    alt = (sha for sha in davor if repo.kannte(sha, repo.hauptlinie[-1]))
     return next(alt, davor[0] if davor else "")
 
 
@@ -1149,7 +1147,7 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     if sha:
         zeilen.append(
             f"Verglichen mit dem Hauptstand davor: Commit {sha[:10]} vom "
-            f"{repo.nach_sha[sha].datum}."
+            f"{repo.nach_sha[sha].ankunft}."
         )
     else:
         zeilen.append("Davor ist hier kein Stand sichtbar; gezeigt ist alles seit Beginn.")
@@ -1163,7 +1161,10 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
         "",
         f"## Übernommen: {len(weg)}, dazu {len(dazu) - len(weg)} Paket-Wartungen",
         *_liste(
-            [f"- {c.datum} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}" for c, nr in weg],
+            [
+                f"- {c.ankunft} · {f'PR #{nr}' if nr else c.sha[:8]} · {pr_titel(c)}"
+                for c, nr in weg
+            ],
             grenze,
         ),
     ]
@@ -1211,8 +1212,8 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
         + _fuss(
             repo,
             "Offene und abgelehnte PRs, Issues und Gespräche stehen nur auf GitHub, nicht hier.",
-            "Der Tag beginnt um Mitternacht UTC. Aufgezählt wird, dass sich etwas geändert hat; "
-            "was es bedeutet, zeigt nur die Lektüre.",
+            "Es zählt der Tag, an dem etwas hier ankam. Aufgezählt wird, dass sich etwas geändert "
+            "hat; was es bedeutet, zeigt nur die Lektüre.",
             *([] if repo.vollstaendig else [geschichts_grenze(repo)]),
         )
     )

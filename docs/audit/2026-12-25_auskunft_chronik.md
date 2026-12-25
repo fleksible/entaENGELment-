@@ -119,7 +119,7 @@ der Begutachtung auffielen, gleich mitbauen.
   Übernahmen. `REFACTOR_NOTES.md` trug dadurch die falsche Nummer #17; es kam ohne PR ins Haus.
 - #459 („Python-Lock-Audit“) galt als Paket-Wartung und fehlte in der Chronik.
 - Einträge standen im Januar 2026 nicht in zeitlicher Reihenfolge.
-- Codex fand in fünf Durchgängen zehn weitere Mängel, alle nachgestellt und behoben: Ein später
+- Codex fand in sechs Durchgängen zwölf weitere Mängel, alle nachgestellt und behoben: Ein später
   nachgetragener Verweis zählte ab dem ersten Wort des Punkts; ein hin- und zurückverschobenes
   Dokument fehlte trotz geändertem Inhalt; ein abgehakter und wieder geöffneter Punkt zählte ab dem
   ersten Mal; zwei wortgleiche Punkte im selben Dokument galten als einer; bei mehreren
@@ -127,7 +127,8 @@ der Begutachtung auffielen, gleich mitbauen.
   passte das Datum nicht zum genannten Ort; ein Rückfluss mit eigenem Inhalt verlor seine
   PR-Nummer; ein gelöschtes und wiederhergestelltes Dokument fehlte in `seit`; ein dazukommender
   alter Zweig ließ durchgehend offene Punkte neu aussehen; eine rückwärts laufende Uhr in der
-  Geschichte verschob den Vergleichsstand.
+  Geschichte verschob den Vergleichsstand; ein neu belegter Pfad führte zum falschen Dokument;
+  gezeigt wurde das Schreibdatum statt des Tags der Ankunft.
   Im Repo selbst trat keiner davon auf.
 
 **Gegenproben:**
@@ -137,9 +138,9 @@ der Begutachtung auffielen, gleich mitbauen.
 | Stimmen die Hinweise? | alle offenen Punkte mit PR-Nummer gegen die Übernahmezeit bei GitHub | 22 PR-Nennungen bestätigt, 0 falsch, 0 übersehen |
 | Stimmt `seit`? | 13 Stichtage: PRs gegen GitHub, Dokumente gegen `git diff` | Dokumentlisten gleich; PRs gleich bis auf den verschachtelten #74, der über einen anderen PR ankam |
 | Trägt jedes Dokument den richtigen PR? | 366 Dokumente einzeln gegen GitHub | 315 gleich, 17 auch dort ohne, 34 hier leer, weil die Nummer im Commit-Text fehlt; 0 falsch |
-| Fällt in `seit` etwas durch? | 840 zufällig erzeugte kleine Repos mit Zweigen, Umzügen, Löschungen und Rückholungen gegen den tatsächlichen Dateibestand | keine Datei verschwiegen, keine PR-Liste falsch; in 5 Repos übernahm eine Datei im selben Commit den Inhalt einer anderen, dort bleibt die Zuordnung Auslegung |
+| Fällt in `seit` etwas durch? | 1540 zufällig erzeugte kleine Repos mit Zweigen, Umzügen, Löschungen und Rückholungen gegen den tatsächlichen Dateibestand, bei 700 davon auch nach Identität der Dokumente | keine Datei verschwiegen, keine PR-Liste falsch; in 6 Repos tauschten oder vereinten sich Inhalte, dort bleibt die Zuordnung Auslegung |
 | Ist ein Punkt richtig datiert? | 1098 Punkte in 500 zufällig erzeugten Verläufen gegen eine stur ausgezählte Rechnung | 1093 gleich, 5 zu spät datiert: auf einem Zweig abgehakt und wieder geöffnet; steht als Grenze im Vertrag |
-| Merken die Tests Fehler? | 75 absichtlich eingebaute Fehler | zwischendurch blieben einzelne unbemerkt; Tests ergänzt, am Ende alle bemerkt |
+| Merken die Tests Fehler? | 76 absichtlich eingebaute Fehler | zwischendurch blieben einzelne unbemerkt; Tests ergänzt, am Ende alle bemerkt |
 
 **Nicht getan:** kein Kästchen abgehakt, kein altes Dokument verändert. GOLD, Receipts, `NICHTRAUM/`
 und Workflows sind unberührt. Ein Hinweis heißt nicht erledigt; das bleibt Lektüre.

@@ -102,8 +102,8 @@ class Seite:
                 if nummer
                 else f"[{commit.sha[:7]}]({self.repo.url}/commit/{commit.sha})"
             )
-            self.monate[commit.datum[:7]][fach].append(
-                f"- {tag(commit.datum)} · {verweis} {md(wort)}"
+            self.monate[commit.ankunft[:7]][fach].append(
+                f"- {tag(commit.ankunft)} · {verweis} {md(wort)}"
             )
 
     def _pr_link(self, nummer: int) -> str:
