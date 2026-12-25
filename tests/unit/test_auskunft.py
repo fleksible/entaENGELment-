@@ -297,6 +297,69 @@ class TestHerkunft:
         )  # fmt: skip
         assert Repo(w.ort, merge).geburt["a.md"].datum == "2026-01-01"
 
+    @pytest.mark.parametrize("eltern", [("original", "ersatz"), ("ersatz", "original")])
+    @pytest.mark.parametrize("behalten", ["original", "ersatz"])
+    def test_nach_dem_zusammenfuehren_zaehlt_das_behaltene_dokument(
+        self, tmp_path, eltern, behalten
+    ):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "Original", **{"a.md": "# A\n\neins\nzwei\ndrei\nvier\n"})
+        w.git("switch", "-q", "-c", "ersatz")
+        w.git("rm", "-q", "a.md")
+        w.commit("2026-01-02", "entfernt")
+        w.commit("2026-01-03", "Ersatz", **{"a.md": "Vollkommen anderer Inhalt.\n"})
+        w.git("switch", "-q", "-c", "original", "main")
+        w.commit("2026-01-04", "gepflegt", **{"a.md": "# A\n\neins\nzwei\ndrei\nfünf\n"})
+        merge = w.git(
+            "commit-tree", behalten + "^{tree}", "-p", eltern[0], "-p", eltern[1], "-m", "zusammen",
+            tag="2026-01-05",
+        )  # fmt: skip
+        schritte = [c.betreff for c, _ in Repo(w.ort, merge).lebenslauf["a.md"]]
+        assert schritte == (["Original", "gepflegt"] if behalten == "original" else ["Ersatz"])
+
+    def test_gemeinsam_geaendertes_zeigt_die_schritte_beider_zweige_einmal(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "Original", **{"a.md": "# A\n\neins\nzwei\ndrei\n"})
+        w.git("switch", "-q", "-c", "zweig")
+        w.commit("2026-01-02", "zweig", **{"a.md": "# A\n\neins\nzwei\nZWEIG\n"})
+        w.git("switch", "-q", "main")
+        w.commit("2026-01-03", "main", **{"a.md": "# A\n\neins\nzwei\nMAIN\n"})
+        w.schreibe("a.md", "# A\n\neins\nzwei\nBEIDE\n")
+        w.git("add", "-A")
+        baum = w.git("write-tree")
+        merge = w.git("commit-tree", baum, "-p", "main", "-p", "zweig", "-m", "geloest")
+        schritte = [c.betreff for c, _ in Repo(w.ort, merge).lebenslauf["a.md"]]
+        assert schritte == ["Original", "zweig", "main", "geloest"]
+
+    def test_gleicher_pfad_auf_zwei_zweigen(self, tmp_path):
+        """Gleicher Inhalt: Die frühere Ablage zählt. Fremder Inhalt: Wege nicht vermischen."""
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "Anfang", **{"x.md": "x\n"})
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-01-02", "Zweig", {"gleich.md": "# Gleich\n", "fremd.md": "Zweig\n"})
+        w.commit("2026-01-03", "Zweig weiter", **{"fremd.md": "Zweig weiter\n"})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-01-04", "Haupt", {"gleich.md": "# Gleich\n", "fremd.md": "Haupt\n"})
+        w.schreibe("fremd.md", "Haupt und Zweig\n")
+        w.git("add", "-A")
+        baum = w.git("write-tree")
+        merge = w.git("commit-tree", baum, "-p", "main", "-p", "zweig", "-m", "zusammen")
+        repo = Repo(w.ort, merge)
+        assert repo.geburt["gleich.md"].datum == "2026-01-02"
+        assert [c.betreff for c, _ in repo.lebenslauf["fremd.md"]] == ["Haupt", "zusammen"]
+
+    def test_auf_dem_zweig_verworfenes_kommt_mit_seiner_herkunft_zurueck(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "Anfang", **{"x.md": "x\n"})
+        w.git("switch", "-q", "-c", "zweig")
+        w.commit("2026-01-02", "Idee", **{"idee.md": "# Idee\n"})
+        w.git("rm", "-q", "idee.md")
+        w.commit("2026-01-03", "verworfen")
+        w.git("switch", "-q", "main")
+        w.git("merge", "-q", "--no-ff", "zweig", "-m", "zusammen", tag="2026-01-04")
+        w.commit("2026-01-05", "zurückgeholt", **{"idee.md": "# Idee\n"})
+        assert Repo(w.ort).geburt["idee.md"].datum == "2026-01-02"
+
     def test_alter_pfad_nennt_den_neuen(self, repo):
         with pytest.raises(AuskunftError, match=r"docs/nachher\.md"):
             auskunft.herkunft(repo, "docs/vorher.md")

@@ -118,6 +118,49 @@ def lesbar(pfad: str) -> bool:
     )
 
 
+Lauf = tuple[tuple[Commit, Aenderung], ...]
+
+
+def _folge(
+    laeufe: dict[str, Lauf],
+    frueher: dict[str, Lauf],
+    andere: list[dict[str, Lauf]],
+    commit: Commit,
+    a: Aenderung,
+) -> None:
+    """Trägt eine Änderung gegenüber dem ersten Vorgänger in die Lebensläufe ein."""
+    bisher = laeufe.get(a.pfad, ())
+    weg = a.pfad if a.art == "D" else a.alt if a.art == "R" else None
+    if weg in laeufe:
+        frueher[weg] = laeufe.pop(weg)
+    if a.art == "D":
+        return
+    mitgebracht = [z[a.pfad] for z in andere if a.pfad in z]
+    unveraendert = [lauf for lauf in mitgebracht if lauf[-1][1].blob == a.blob]
+    if unveraendert:  # Der andere Zweig brachte die Datei schon so mit; kein eigener Schritt.
+        laeufe[a.pfad] = min(unveraendert, key=lambda lauf: lauf[0][0].datum)
+        return
+    if a.art == "R" and a.alt:
+        bisher = bisher or frueher.get(a.alt, ())
+    elif not bisher and not mitgebracht:
+        alt = frueher.get(a.pfad, ())
+        bisher = alt if alt and alt[-1][1].blob == a.blob else ()
+    laeufe[a.pfad] = (*_vereint([lauf for lauf in (bisher, *mitgebracht) if lauf]), (commit, a))
+
+
+def _vereint(laeufe: list[Lauf]) -> Lauf:
+    """Schritte mehrerer Zweige am selben Dokument, jeder einmal, nach Datum geordnet."""
+    if len(laeufe) < 2:
+        return laeufe[0] if laeufe else ()
+    erster = laeufe[0]
+    schritte = {c.sha: (c, a) for c, a in erster}
+    for lauf in laeufe[1:]:
+        if lauf[0][0] is erster[0][0]:  # gleiche Wurzel, sonst ist es ein anderes Dokument
+            schritte |= {c.sha: (c, a) for c, a in lauf if c.sha not in schritte}
+    wurzel, *rest = schritte.values()
+    return (wurzel, *sorted(rest, key=lambda s: s[0].datum))
+
+
 class Repo:
     """Ein Commit samt Vorgeschichte. Alles Teure wird höchstens einmal gelesen."""
 
@@ -216,7 +259,13 @@ class Repo:
 
     @functools.cached_property
     def commits(self) -> list[Commit]:
-        """Alle Commits, Vorgänger vor Nachfolger. Umbenennungen erkennt Git (-M)."""
+        """Alle Commits, Vorgänger vor Nachfolger. Umbenennungen erkennt Git (-M).
+
+        Ein Merge zeigt nur, was er selbst entschieden hat, nicht das bloß Mitgebrachte.
+        """
+        return self._lies_log("--diff-merges=combined")
+
+    def _lies_log(self, *auswahl: str) -> list[Commit]:
         roh = self._git_bytes(
             "log",
             "--topo-order",
@@ -225,7 +274,7 @@ class Repo:
             "--no-abbrev",
             "-M",
             "-z",
-            "--diff-merges=combined",
+            *auswahl,
             "--no-ext-diff",
             "--root",
             "--format=%x1e%H%x1f%P%x1f%as%x1f%an%x1f%s%x1f%b%x1d",
@@ -319,33 +368,35 @@ class Repo:
         return zuordnung
 
     @functools.cached_property
-    def lebenslauf(self) -> dict[str, list[tuple[Commit, Aenderung]]]:
-        """Pfad -> alle Schritte des Dokuments, das zuletzt dort lag, ältester zuerst.
+    def lebenslauf(self) -> dict[str, Lauf]:
+        """Pfad -> alle Schritte des Dokuments, das heute dort liegt, ältester zuerst.
 
         Ein Umzug nimmt die Schritte mit. Wird der frei gewordene Pfad neu belegt, beginnt
         dort ein eigener Lebenslauf; kommt genau der alte Inhalt zurück, geht der alte weiter.
+        Jeder Zweig wird für sich verfolgt; beim Zusammenführen zählt, was behalten wurde.
         """
-        laeufe: dict[str, list[tuple[Commit, Aenderung]]] = {}
-        frueher: dict[str, list[tuple[Commit, Aenderung]]] = {}
+        merges = {c.sha: c.aenderungen for c in self._lies_log("--merges", "--diff-merges=1")}
+        wartend = collections.Counter(e for c in self.commits for e in c.eltern)
+        # Commit -> (Läufe der vorhandenen, Läufe der entfernten Dateien)
+        staende: dict[str, tuple[dict[str, Lauf], dict[str, Lauf]]] = {}
         for commit in self.commits:
-            for a in commit.aenderungen:
-                bisher = laeufe.get(a.pfad)
-                if a.art == "D":
-                    if bisher:
-                        frueher[a.pfad] = laeufe.pop(a.pfad)
-                    continue
-                if a.art == "R" and a.alt:
-                    if a.alt in laeufe:
-                        frueher[a.alt] = laeufe.pop(a.alt)
-                    bisher = bisher or frueher.get(a.alt)
-                elif bisher is None:
-                    alt = frueher.get(a.pfad, [])
-                    # "M" ohne laufenden Eintrag: ein anderer Zweig hatte die Datei entfernt.
-                    if a.art == "M" or (alt and alt[-1][1].blob == a.blob):
-                        bisher = alt
-                laeufe[a.pfad] = [*(bisher or []), (commit, a)]
-        # Auf einem Zweig entfernt, beim Zusammenführen behalten: Der Baum entscheidet.
-        return {p: s for p, s in frueher.items() if p in self.baum} | laeufe
+            eltern = [staende[e] for e in commit.eltern if e in staende]
+            laeufe, frueher = (dict(d) for d in eltern[0]) if eltern else ({}, {})
+            andere = [e[0] for e in eltern[1:]]
+            for a in merges.get(commit.sha, commit.aenderungen):
+                _folge(laeufe, frueher, andere, commit, a)
+            for zweig, entfernt in eltern[1:]:
+                for pfad, lauf in zweig.items():
+                    hier = laeufe.get(pfad)
+                    if hier and hier is not lauf and hier[-1][1].blob == lauf[-1][1].blob:
+                        laeufe[pfad] = min(hier, lauf, key=lambda x: x[0][0].datum)
+                frueher = entfernt | frueher
+            staende[commit.sha] = laeufe, frueher
+            for sha in commit.eltern:
+                wartend[sha] -= 1
+                if not wartend[sha]:
+                    staende.pop(sha, None)  # kein weiterer Nachfolger braucht ihn
+        return staende[self.sha][0]
 
     @functools.cached_property
     def geburt(self) -> dict[str, Commit]:
@@ -769,7 +820,7 @@ def _datei_oder_fehler(repo: Repo, pfad: str) -> str:
 def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
     """Lebenslauf einer Datei: entstanden, umgezogen, geändert, von wem genannt."""
     pfad = _datei_oder_fehler(repo, pfad)
-    verlauf = repo.lebenslauf.get(pfad, [])[::-1]
+    verlauf = repo.lebenslauf.get(pfad, ())[::-1]
     text = repo.text(pfad)
     zeilen = [f"# {titel(repo, pfad)}", "", f"{pfad} · {raum(pfad)}"]
     if verweis := repo.link(pfad):
