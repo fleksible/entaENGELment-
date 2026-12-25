@@ -696,6 +696,28 @@ class TestSeitdem:
         assert v.verlegt == ["- docs/ersetzt.md · durch ein anderes Dokument ersetzt"]
         assert v.geaendert == v.zurueckgeholt == []
 
+    def test_punkt_bleibt_offen_auch_wenn_ein_alter_zweig_dazukommt(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        kopf, mitte = "# P\n\nEinleitung.\n", "\nText.\n" * 5
+        w.commit("2026-01-01", "a", **{"docs/p.md": kopf + mitte})
+        w.git("branch", "z")
+        w.commit("2026-01-02", "Punkt", **{"docs/p.md": kopf + mitte + "\n- [ ] Wegen #7\n"})
+        w.commit("2026-01-03", "b (#7)", **{"docs/b.md": "# B\n"})
+        w.git("switch", "-q", "z")
+        w.commit("2026-01-04", "Einleitung", **{"docs/p.md": "# P\n\nBesser.\n" + mitte})
+        w.git("switch", "-q", "main")
+        w.git("merge", "-q", "--no-ff", "z", "-m", "Merge pull request #8 from x/z",
+              tag="2026-02-01")  # fmt: skip
+        assert "PR #7 übernommen" in auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "nicht abgehakt: 0 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
+
+    def test_rueckwaerts_laufende_uhr_verschiebt_den_vergleich_nicht(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        for tag, name in (("2026-01-01", "a"), ("2026-01-03", "b"), ("2026-01-02", "c")):
+            w.commit(tag, name, **{f"docs/{name}.md": f"# {name}\n"})
+        text = auskunft.seit(Repo(w.ort), "2026-02")
+        assert "## Übernommen: 0" in text and "## Neue Dokumente: 0" in text
+
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20

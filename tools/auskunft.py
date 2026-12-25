@@ -355,7 +355,7 @@ class Repo:
         """Eingeholte Geschichte, die früher begann als die bisherige Linie und nichts teilt."""
         if not self.vollstaendig:  # Im flachen Klon sieht jeder Zweig wie ein Anfang aus.
             return ""
-        begangen = sum(1 << self._stelle(sha) for sha in linie)
+        begangen = sum(1 << self.stelle(sha) for sha in linie)
         for sha in reversed(linie):
             for eltern in self.nach_sha[sha].eltern[1:]:
                 erster = self.commits[next(_stellen(self._vorfahren[eltern]))]
@@ -375,13 +375,13 @@ class Repo:
             vorfahren[commit.sha] = maske
         return vorfahren
 
-    def _stelle(self, sha: str) -> int:
+    def stelle(self, sha: str) -> int:
         """Platz in der Commit-Reihenfolge; jeder Commit steht hinter allen seinen Vorfahren."""
         return self._vorfahren[sha].bit_length() - 1
 
     def kannte(self, damals: str, sha: str) -> bool:
         """War `sha` im Stand `damals` schon enthalten? Zählt Abstammung, nicht Datum."""
-        return bool(self._vorfahren[damals] >> self._stelle(sha) & 1)
+        return bool(self._vorfahren[damals] >> self.stelle(sha) & 1)
 
     @property
     def uebernahmen(self) -> list[tuple[Commit, int | None]]:
@@ -474,7 +474,7 @@ class Repo:
         for pfad, schritte in self.lebenslauf.items():
             gezogen = [(commit, a.alt) for commit, a in schritte if a.art == "R" and a.alt]
             for commit, alt in gezogen:
-                umzuege.setdefault(alt, []).append((self._stelle(commit.sha), pfad, gezogen[-1][0]))
+                umzuege.setdefault(alt, []).append((self.stelle(commit.sha), pfad, gezogen[-1][0]))
         return {alt: sorted(liste, key=lambda u: u[:2]) for alt, liste in umzuege.items()}
 
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
@@ -962,20 +962,24 @@ def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
 def _notiert(repo: Repo, pfad: str) -> dict[int, Commit]:
     """Zeile eines offenen Punkts -> Commit, seit dem er in diesem Wortlaut ohne Pause offen steht.
 
+    Jeder Schritt wird mit seinen eigenen Vorgängern verglichen, nicht mit dem Nachbarzweig.
     Wortgleiche Punkte im selben Dokument werden der Reihe nach unterschieden.
     """
-    bisher: dict[tuple[str, int], Commit] = {}
-    zeilen: dict[int, Commit] = {}
-    for commit, a in repo.lebenslauf.get(pfad, ()):
-        jetzt: dict[tuple[str, int], Commit] = {}
-        zeilen = {}
+    lauf = repo.lebenslauf.get(pfad, ())
+    offen_seit: dict[str, dict[tuple[str, int], Commit]] = {}
+    zeilen: dict[str, dict[int, Commit]] = {}
+    for commit, a in sorted(lauf, key=lambda s: repo.stelle(s[0].sha)):
+        davor = [sha for sha in offen_seit if repo.kannte(commit.sha, sha)]
+        direkt = [s for s in davor if not any(s != t and repo.kannte(t, s) for t in davor)]
+        offen_seit[commit.sha], zeilen[commit.sha] = {}, {}
         gleiche: collections.Counter[str] = collections.Counter()
         for nummer, punkt in _punkte(repo.inhalte.get(a.blob, "")):
             kennung = (punkt, gleiche[punkt])
             gleiche[punkt] += 1
-            zeilen[nummer] = jetzt[kennung] = bisher.get(kennung, commit)
-        bisher = jetzt
-    return zeilen
+            schon = [offen_seit[s][kennung] for s in direkt if kennung in offen_seit[s]]
+            seit_wann = min(schon, key=lambda c: repo.stelle(c.sha), default=commit)
+            offen_seit[commit.sha][kennung] = zeilen[commit.sha][nummer] = seit_wann
+    return zeilen[lauf[-1][0].sha] if lauf else {}
 
 
 def _ort(pfad: str) -> str:
@@ -1082,8 +1086,10 @@ def _stand_vor(repo: Repo, tag: str) -> str:
     zeiten = repo._git(
         "log", "--no-walk=unsorted", "--stdin", "--format=%ct", eingabe="\n".join(linie).encode()
     )
-    davor = [(int(z), s) for s, z in zip(linie, zeiten.split(), strict=True) if int(z) < grenze]
-    return max(davor, key=lambda e: e[0], default=(0, ""))[1]
+    davor = [s for s, z in zip(linie, zeiten.split(), strict=True) if int(z) < grenze]
+    # Neben einem Neuanfang lief die ältere Linie weiter; sie hat Vorrang.
+    alt = (s for s in davor if repo.kannte(s, linie[-1]))
+    return next(alt, davor[0] if davor else "")
 
 
 def _liste(zeilen: list[str], grenze: int, leer: str = "- nichts") -> list[str]:
