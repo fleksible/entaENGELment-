@@ -42,8 +42,9 @@ eine Deutung. Für Suchfamilien, Zählungen und das private Korpus bleibt
 ## Anschluss für KI-Instanzen
 
 [ANNEX] `tools/auskunft_mcp.py` bietet dieselben sechs Fragen über das Model Context Protocol
-an, für Programme ohne Kommandozeile. Er braucht nur Python ab 3.11 und Git; `stand` und `offen`
-lesen zusätzlich die VOIDMAP und brauchen dafür PyYAML (`make install-dev`).
+an, für Programme ohne Kommandozeile. Er braucht nur Python ab 3.11 und Git. Für die
+VOIDMAP in `stand` und `offen` kommt PyYAML dazu (`make install-dev`); fehlt es, steht das in der
+Antwort, der Rest bleibt vollständig.
 
 - **Claude Code** erkennt den Server über [`.mcp.json`](../../.mcp.json) im Repo und fragt vor der
   ersten Nutzung einmal um Erlaubnis.
@@ -71,6 +72,8 @@ zustandslose Fassung 2026-07-28.
   Gesprächen oder auf Papier war, sieht die Auskunft nicht.
 - **Gleiches Wort ist nicht gleiche Bedeutung.** Ein Wort darf hier mehrere Register tragen.
 - **Ein offenes Kästchen ist kein offener Punkt.** Es heißt nur: damals nicht abgehakt.
+- **Kein Treffer heißt nicht: nie da gewesen.** Bilder, PDFs, Paketlisten (`uv.lock` u. ä.) und
+  Dateien über 4 MiB werden nicht durchsucht.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,
   bleibt die Angabe leer.
 

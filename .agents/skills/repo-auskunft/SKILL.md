@@ -20,8 +20,8 @@ python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
 
 1. Meldet die Antwort einen unvollständigen Klon oder ein neueres GitHub-`main`, zuerst
    `git fetch --unshallow` beziehungsweise `git fetch` ausführen und neu fragen.
-2. Fehlt PyYAML, `make install-dev` ausführen oder `stand` und `offen` weglassen. Die übrigen
-   Fragen brauchen nur Python und Git.
+2. Steht in der Antwort „PyYAML fehlt“, `make install-dev` ausführen, falls die VOIDs für die
+   Frage zählen. Alles andere braucht nur Python und Git.
 3. Vor einer Aussage über Bedeutung die Stelle mit `lesen` im Zusammenhang lesen. Ein Treffer
    belegt nur den Wortlaut.
 
