@@ -119,7 +119,7 @@ der Begutachtung auffielen, gleich mitbauen.
   Übernahmen. `REFACTOR_NOTES.md` trug dadurch die falsche Nummer #17; es kam ohne PR ins Haus.
 - #459 („Python-Lock-Audit“) galt als Paket-Wartung und fehlte in der Chronik.
 - Einträge standen im Januar 2026 nicht in zeitlicher Reihenfolge.
-- Codex fand in sieben Durchgängen 13 weitere Mängel, alle nachgestellt und behoben: Ein später
+- Codex fand in acht Durchgängen 15 weitere Mängel, alle nachgestellt und behoben: Ein später
   nachgetragener Verweis zählte ab dem ersten Wort des Punkts; ein hin- und zurückverschobenes
   Dokument fehlte trotz geändertem Inhalt; ein abgehakter und wieder geöffneter Punkt zählte ab dem
   ersten Mal; zwei wortgleiche Punkte im selben Dokument galten als einer; bei mehreren
@@ -128,8 +128,9 @@ der Begutachtung auffielen, gleich mitbauen.
   PR-Nummer; ein gelöschtes und wiederhergestelltes Dokument fehlte in `seit`; ein dazukommender
   alter Zweig ließ durchgehend offene Punkte neu aussehen; eine rückwärts laufende Uhr in der
   Geschichte verschob den Vergleichsstand; ein neu belegter Pfad führte zum falschen Dokument;
-  gezeigt wurde das Schreibdatum statt des Tags, an dem etwas die Hauptlinie erreichte.
-  Im Repo selbst trat keiner davon auf.
+  gezeigt wurde das Schreibdatum statt des Tags, an dem etwas die Hauptlinie erreichte; ein Hinweis
+  folgte dem Pfad statt dem Dokument; ein Dokument, das zum Verweis wurde, brach die Antwort ab.
+  Im Repo selbst änderten sich dadurch nur einzelne Tage, etwa bei #74 vom 23. auf den 24. Januar.
 
 **Gegenproben:**
 
@@ -141,7 +142,7 @@ der Begutachtung auffielen, gleich mitbauen.
 | Hielt jede Zwischenfassung? | dieselben Zufalls-Repos nach jeder Änderung | nein: Eine Vereinfachung meldete alte Umzüge als neue. Sie lag nur auf dem Arbeitszweig, ist zurückgenommen und hat jetzt einen Test |
 | Fällt in `seit` etwas durch? | 1540 zufällig erzeugte kleine Repos mit Zweigen, Umzügen, Löschungen und Rückholungen gegen den tatsächlichen Dateibestand, bei 700 davon auch nach Identität der Dokumente | keine Datei verschwiegen, keine PR-Liste falsch; in 5 Repos tauschten oder vereinten sich Inhalte, dort bleibt die Zuordnung Auslegung |
 | Ist ein Punkt richtig datiert? | 1098 Punkte in 500 zufällig erzeugten Verläufen gegen eine stur ausgezählte Rechnung | 1093 gleich, 5 zu spät datiert: auf einem Zweig abgehakt und wieder geöffnet; steht als Grenze im Vertrag |
-| Merken die Tests Fehler? | 78 absichtlich eingebaute Fehler | zwischendurch blieben einzelne unbemerkt; Tests ergänzt, am Ende alle bemerkt |
+| Merken die Tests Fehler? | 80 absichtlich eingebaute Fehler | zwischendurch blieben einzelne unbemerkt; Tests ergänzt, am Ende alle bemerkt |
 
 **Nicht getan:** kein Kästchen abgehakt, kein altes Dokument verändert. GOLD, Receipts, `NICHTRAUM/`
 und Workflows sind unberührt. Ein Hinweis heißt nicht erledigt; das bleibt Lektüre.

@@ -771,6 +771,28 @@ class TestSeitdem:
         assert [nr for _, nr in Repo(w.ort).uebernahmen] == [None, None, 5, 6]
         assert re.search(r"- 2026-03-01 · \w{8} · PR #5 · B \(docs/b.md\)", text)
 
+    def test_hinweis_folgt_dem_dokument_auch_wenn_der_pfad_neu_belegt_ist(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        punkt = {"docs/p.md": "- [ ] `docs/a.md` lesen\n"}
+        w.commit("2026-01-01", "a", **{"docs/a.md": "# A\n\n" + "Zeile.\n" * 9, **punkt})
+        w.git("mv", "docs/a.md", "docs/b.md")
+        w.commit("2026-02-01", "umziehen")
+        w.commit("2026-02-02", "fremd", **{"docs/a.md": "# Fremd\n"})
+        text = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "seitdem: docs/a.md liegt seit 2026-02-01 unter docs/b.md\n" in text
+
+    def test_dokument_das_zum_verweis_wurde_bricht_die_antwort_nicht_ab(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        punkt = {"docs/p.md": "- [ ] `docs/a.md` lesen\n"}
+        w.commit("2026-01-01", "a", **{"docs/a.md": "# A\n\n" + "Zeile.\n" * 9, **punkt})
+        w.git("mv", "docs/a.md", "docs/b.md")
+        w.commit("2026-02-01", "umziehen")
+        (w.ort / "docs/b.md").unlink()
+        (w.ort / "docs/b.md").symlink_to("p.md")
+        w.commit("2026-02-02", "Verweis statt Datei")
+        assert "- docs/a.md · entfernt" in auskunft.seit(Repo(w.ort), "2026-02")
+        assert "seitdem etwas getan: 0" in auskunft.offen(Repo(w.ort), heute=HEUTE)
+
     def test_hin_und_zurueck_verschoben_verschweigt_die_aenderung_nicht(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         lang = "# A\n\n" + "Zeile mit etwas Text.\n" * 20

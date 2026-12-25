@@ -495,8 +495,8 @@ class Repo:
     def wohin(self, damals: str, pfad: str) -> tuple[str, Commit] | None:
         """Wo das Dokument heute liegt, das im Stand `damals` unter `pfad` lag, und seit wann."""
         for auszug, neu, ankunft in self._umzuege.get(pfad, []):
-            if self.kannte(damals, auszug.sha):
-                continue  # Was damals hier lag, kam erst nach diesem Umzug.
+            if self.kannte(damals, auszug.sha) or neu not in self.baum:
+                continue  # Was damals hier lag, kam erst nach diesem Umzug; oder es ist fort.
             # Der Pfad kann inzwischen neu belegt worden sein; es zählt der Inhalt von damals.
             if self._blob(damals, pfad) in {a.blob for _, a in self.lebenslauf[neu]}:
                 return neu, ankunft
@@ -1025,11 +1025,12 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
                 if k in vorher and k in nachher and vorher[k] != nachher[k]
             ]
     for pfad in dict.fromkeys(m.strip().rstrip("/") for m in _PFAD_IN_CODE.findall(wortlaut)):
-        if pfad in repo.baum:
-            if (da := repo.geburt.get(pfad)) and not repo.kannte(damals, da.sha):
-                funde.append(f"{_ort(pfad)} gibt es seit {repo.angekommen(da)}")
-        elif umzug := repo.wohin(damals, pfad):
-            funde.append(f"{pfad} liegt seit {repo.angekommen(umzug[1])} unter {_ort(umzug[0])}")
+        if umzug := repo.wohin(damals, pfad):  # erst das Dokument von damals, dann der Pfad
+            if umzug[0] != pfad:
+                tag = repo.angekommen(umzug[1])
+                funde.append(f"{pfad} liegt seit {tag} unter {_ort(umzug[0])}")
+        elif pfad in repo.baum and not repo.kannte(damals, (da := repo.geburt[pfad]).sha):
+            funde.append(f"{_ort(pfad)} gibt es seit {repo.angekommen(da)}")
     return funde
 
 
