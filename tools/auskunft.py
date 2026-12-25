@@ -37,6 +37,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -130,6 +131,8 @@ class Repo:
                 f"Kein lesbarer Git-Stand '{ref}' in {self.wurzel}. Die Auskunft braucht "
                 "einen Klon mit Git; ein entpacktes Archiv enthält keine Geschichte."
             ) from fehler
+        # Wächst bei gleichem Commit, wenn Geschichte nachgeladen wird; daher sofort lesen.
+        self.umfang = (self.sha, self._git("rev-list", "--count", self.sha))
 
     def _git(self, *args: str, eingabe: bytes | None = None) -> str:
         return self._git_bytes(*args, eingabe=eingabe).decode("utf-8", errors="replace").strip()
@@ -316,16 +319,38 @@ class Repo:
         return zuordnung
 
     @functools.cached_property
-    def geburt(self) -> dict[str, Commit]:
-        """Heutiger Pfad -> Commit, der die Datei (auch unter altem Namen) zuerst brachte."""
-        erster: dict[str, Commit] = {}
+    def lebenslauf(self) -> dict[str, list[tuple[Commit, Aenderung]]]:
+        """Pfad -> alle Schritte des Dokuments, das zuletzt dort lag, ältester zuerst.
+
+        Ein Umzug nimmt die Schritte mit. Wird der frei gewordene Pfad neu belegt, beginnt
+        dort ein eigener Lebenslauf; kommt genau der alte Inhalt zurück, geht der alte weiter.
+        """
+        laeufe: dict[str, list[tuple[Commit, Aenderung]]] = {}
+        frueher: dict[str, list[tuple[Commit, Aenderung]]] = {}
         for commit in self.commits:
             for a in commit.aenderungen:
-                if a.art == "R" and a.alt in erster:
-                    erster.setdefault(a.pfad, erster[a.alt])
-                elif a.art != "D":
-                    erster.setdefault(a.pfad, commit)
-        return erster
+                bisher = laeufe.get(a.pfad)
+                if a.art == "D":
+                    if bisher:
+                        frueher[a.pfad] = laeufe.pop(a.pfad)
+                    continue
+                if a.art == "R" and a.alt:
+                    if a.alt in laeufe:
+                        frueher[a.alt] = laeufe.pop(a.alt)
+                    bisher = bisher or frueher.get(a.alt)
+                elif bisher is None:
+                    alt = frueher.get(a.pfad, [])
+                    # "M" ohne laufenden Eintrag: ein anderer Zweig hatte die Datei entfernt.
+                    if a.art == "M" or (alt and alt[-1][1].blob == a.blob):
+                        bisher = alt
+                laeufe[a.pfad] = [*(bisher or []), (commit, a)]
+        # Auf einem Zweig entfernt, beim Zusammenführen behalten: Der Baum entscheidet.
+        return {p: s for p, s in frueher.items() if p in self.baum} | laeufe
+
+    @functools.cached_property
+    def geburt(self) -> dict[str, Commit]:
+        """Pfad -> Commit, der das heutige Dokument (auch unter altem Namen) zuerst brachte."""
+        return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
 
     # --- Verweise -----------------------------------------------------------
 
@@ -415,10 +440,12 @@ def schreibweisen(repo: Repo, begriff: str) -> list[str]:
     Ohne sie wäre "zuerst abgelegt" falsch, sobald ein Wort anfangs anders geschrieben war.
     Verwandte Begriffe gehören nicht dazu; sie wären eine Deutung.
     """
-    formen = [begriff]
-    for umlaut, umschrift in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+    formen = [unicodedata.normalize("NFC", begriff)]
+    paare = "ä ae ö oe ü ue ß ss Ä Ae Ö Oe Ü Ue Ä AE Ö OE Ü UE".split()
+    for umlaut, umschrift in zip(paare[::2], paare[1::2], strict=True):
         formen += [f.replace(umlaut, umschrift) for f in formen]
         formen += [f.replace(umschrift, umlaut) for f in formen]
+        formen = list(dict.fromkeys(formen))
     karte = json.loads(repo.text(SUCHKARTE) or "{}")
     for gruppe in karte.get("groups", []):
         namen = [gruppe["key"], *gruppe["spellings"]]
@@ -742,14 +769,7 @@ def _datei_oder_fehler(repo: Repo, pfad: str) -> str:
 def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
     """Lebenslauf einer Datei: entstanden, umgezogen, geändert, von wem genannt."""
     pfad = _datei_oder_fehler(repo, pfad)
-    name, verlauf = pfad, []
-    for commit in reversed(repo.commits):
-        for a in commit.aenderungen:
-            if a.pfad == name and a.art != "D":
-                verlauf.append((commit, a))
-                if a.art == "R" and a.alt:
-                    name = a.alt
-                break
+    verlauf = repo.lebenslauf.get(pfad, [])[::-1]
     text = repo.text(pfad)
     zeilen = [f"# {titel(repo, pfad)}", "", f"{pfad} · {raum(pfad)}"]
     if verweis := repo.link(pfad):

@@ -186,6 +186,14 @@ class TestSpur:
         assert "> Die Bruecke traegt." in zuerst
         assert "Gefundene Schreibweisen: Brücke, Bruecke" in text
 
+    def test_schreibweise_haengt_nicht_an_grossbuchstaben(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-02", "a", **{"a.md": "Eine Ueberraschung.\n"})
+        w.commit("2026-01-03", "b", **{"b.md": "Eine Überraschung.\n"})
+        for wort in ("Überraschung", "überraschung", "ÜBERRASCHUNG", "UEBERRASCHUNG"):
+            zuerst = auskunft.spur(Repo(w.ort), wort).split("## Danach")[0]
+            assert "> Eine Ueberraschung." in zuerst, wort
+
     def test_verschwundenes_wird_benannt_statt_verschwiegen(self, repo):
         assert "in 1 weiteren stand es früher" in auskunft.spur(repo, "Brücke")
 
@@ -251,6 +259,43 @@ class TestHerkunft:
         text = auskunft.herkunft(repo, "docs/nachher.md")
         assert "umgezogen von docs/vorher.md" in text and "PR #6" in text
         assert "2026-01-02" in text and "entstanden" in text
+
+    def test_neues_dokument_erbt_nicht_die_herkunft_des_archivierten(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "altes Dokument", **{"a.md": "# Alt\n\nLanger alter Text.\n"})
+        (w.ort / "archiv").mkdir()
+        w.git("mv", "a.md", "archiv/a.md")
+        w.commit("2026-01-02", "archiviert")
+        w.commit("2026-01-03", "neues Dokument", **{"a.md": "# Neu\n\nVollkommen anders.\n"})
+        repo = Repo(w.ort)
+        assert repo.geburt["a.md"].datum == "2026-01-03"
+        assert repo.geburt["archiv/a.md"].datum == "2026-01-01"
+        neu = auskunft.herkunft(repo, "a.md")
+        assert "(1 Schritte" in neu and "altes Dokument" not in neu
+        assert "altes Dokument" in auskunft.herkunft(repo, "archiv/a.md")
+
+    def test_wiederhergestelltes_behaelt_seine_herkunft(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "angelegt", **{"a.md": "# A\n"})
+        w.git("rm", "-q", "a.md")
+        w.commit("2026-01-02", "versehentlich entfernt")
+        w.commit("2026-01-03", "zurückgeholt", **{"a.md": "# A\n"})
+        assert Repo(w.ort).geburt["a.md"].datum == "2026-01-01"
+
+    @pytest.mark.parametrize("eltern", [("bleibt", "weg"), ("weg", "bleibt")])
+    def test_auf_einem_zweig_entfernt_startet_kein_neues_leben(self, tmp_path, eltern):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "angelegt", **{"a.md": "# A\n\neins\nzwei\ndrei\nvier\n"})
+        w.git("switch", "-q", "-c", "weg")
+        w.git("rm", "-q", "a.md")
+        w.commit("2026-01-02", "auf dem Zweig entfernt")
+        w.git("switch", "-q", "-c", "bleibt", "main")
+        w.commit("2026-01-03", "geändert", **{"a.md": "# A\n\neins\nzwei\ndrei\nfünf\n"})
+        merge = w.git(
+            "commit-tree", "bleibt^{tree}", "-p", eltern[0], "-p", eltern[1], "-m", "zusammen",
+            tag="2026-01-04",
+        )  # fmt: skip
+        assert Repo(w.ort, merge).geburt["a.md"].datum == "2026-01-01"
 
     def test_alter_pfad_nennt_den_neuen(self, repo):
         with pytest.raises(AuskunftError, match=r"docs/nachher\.md"):
@@ -442,6 +487,21 @@ class TestMcp:
         assert "0 Dateien" in server.antworte("suche", {"begriff": "Neuland"})
         w.commit("2026-01-03", "b", **{"b.md": "Neuland\n"})
         assert "1 Dateien" in server.antworte("suche", {"begriff": "Neuland"})
+
+    def test_nachgeladene_geschichte_gilt_ohne_neustart(self, haus, tmp_path):
+        klon = tmp_path / "flach"
+        subprocess.run(
+            ["git", "clone", "-q", "--depth", "1", haus.ort.as_uri(), str(klon)],
+            env=GIT_ENV,
+            check=True,
+        )
+        server = auskunft_mcp.Server(klon)
+        assert "nur einen Teil der Geschichte" in server.antworte("spur", {"begriff": "Brücke"})
+        subprocess.run(
+            ["git", "-C", str(klon), "fetch", "-q", "--unshallow"], env=GIT_ENV, check=True
+        )
+        danach = server.antworte("spur", {"begriff": "Brücke"})
+        assert "nur einen Teil" not in danach and "> Die Bruecke traegt." in danach
 
     def test_als_programm_nur_protokollzeilen_auf_stdout(self, haus):
         konfig = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["entaengelment"]

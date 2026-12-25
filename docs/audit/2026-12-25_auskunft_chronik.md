@@ -73,3 +73,18 @@ Titel mit eckigen Klammern; ein Datumsformat, das als nummerierte Liste gelesen 
 - `tools/auskunft.py`, `tools/auskunft_mcp.py`, `tools/chronik_seite.py`
 - `tests/unit/test_auskunft.py`
 - `docs/CHRONIK.md`, `docs/annex/AUSKUNFT_v0_1.md`
+
+## Nachtrag vom selben Tag
+
+#507 wurde übernommen, bevor die automatische Codex-Prüfung fertig war. Sie nannte danach drei
+Mängel. Alle drei ließen sich nachstellen und sind behoben:
+
+- **Neu belegter Pfad:** Wurde ein Dokument archiviert und am alten Ort ein neues angelegt, erbte
+  das neue dessen Datum. Im Repo betraf das nur `ci.yml` und `uv.lock`; kein Dokument und kein
+  Eintrag der Chronik war falsch.
+- **Großes Ü:** „Überraschung“ fand ein früheres „Ueberraschung“ nicht, „überraschung“ schon.
+- **Laufender Server:** Nach `git fetch --unshallow` antwortete er bis zum Neustart weiter aus der
+  unvollständigen Geschichte.
+
+Gegenprobe: 34 absichtlich eingebaute Fehler, alle bemerkt. Ablauf-Lehre: Nach „Ready for review“
+erst die Codex-Prüfung abwarten, dann übernehmen; die Pflichtchecks schließen sie nicht ein.
