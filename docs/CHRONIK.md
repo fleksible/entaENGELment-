@@ -2,7 +2,7 @@
 
 Was wann ins Haus kam. Jeder Eintrag führt mit einem Klick zum Original.
 
-Stand: `11e11db2124de68505765eda4f1145724ff1399b` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/11e11db2124de68505765eda4f1145724ff1399b...main)
+Stand: `46e10181299d50734ce5f7c8cdce47227853e495` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/46e10181299d50734ce5f7c8cdce47227853e495...main)
 
 - **Titel** sind die eigenen Überschriften der Dokumente, keine Zusammenfassungen.
 - **Datum** ist die erste Ablage in diesem Repo (es beginnt am 2025-09-13). Der Gedanke kann viel älter sein.
@@ -36,6 +36,19 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 
 - 13.09. · [entaENGELment Framework](../README.md)
 
+<details><summary>Übernommene Änderungen (8)</summary>
+
+- 13.09. · [e1f0a1d](https://github.com/fleksible/entaENGELment-/commit/e1f0a1db5b12792614b2a991fef241ceea7b9da6) Initial commit
+- 13.09. · [723719b](https://github.com/fleksible/entaENGELment-/commit/723719b4b9567043e06b6180e2a2e9235101b949) Aktualisieren von README.md
+- 25.09. · [2f2ec74](https://github.com/fleksible/entaENGELment-/commit/2f2ec741c395140045a7c1b499b9c3032395a257) Aktualisieren von README.md
+- 25.09. · [9421c32](https://github.com/fleksible/entaENGELment-/commit/9421c325813342f5329408c5572220764b0b84b3) Aktualisieren von README.md
+- 25.09. · [7ce523e](https://github.com/fleksible/entaENGELment-/commit/7ce523e9855065a9385fde2c3793ce7c820a3be0) resonance\_checkpoint.yaml erstellen
+- 25.09. · [252ce65](https://github.com/fleksible/entaENGELment-/commit/252ce654dae8584beb3522517ade5d22a9bd5a05) Aktualisieren von resonance\_checkpoint.yaml
+- 25.09. · [8e69991](https://github.com/fleksible/entaENGELment-/commit/8e69991a9e702627f85a537fbc7d3a3be7aa60c2) Create tools
+- 25.09. · [4ce2ec7](https://github.com/fleksible/entaENGELment-/commit/4ce2ec72a8ebfc2bc70c51e6c86b486001fa846d) Aktualisieren von tools
+
+</details>
+
 ## Oktober 2025
 
 **Neue Dokumente**
@@ -46,11 +59,39 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 31.10. · [Lyra T1.1 Scan Report (Demo)](../lyra/lyra_T1_1_scan_report_demo.md) · [#37](https://github.com/fleksible/entaENGELment-/pull/37)
 - 31.10. · [Runbook R·T1.1 Alpha](../runbooks/runbook_R_T1_1_alpha.md) · [#37](https://github.com/fleksible/entaENGELment-/pull/37)
 
+<details><summary>Übernommene Änderungen (23)</summary>
+
+- 30.10. · [3310240](https://github.com/fleksible/entaENGELment-/commit/331024057adc57936e589a68e394abdc68b8ccb0) policies/gate\_policy\_v1.json erstellen
+- 30.10. · [df93f3f](https://github.com/fleksible/entaENGELment-/commit/df93f3ffc73ca600a27c56325d7bb533886e29c2) Aktualisieren von tools
+- 30.10. · [ec127cd](https://github.com/fleksible/entaENGELment-/commit/ec127cd5e65e9faae46a204fd81b6949aaee0395) adapters  erstellen
+- 30.10. · [a468a29](https://github.com/fleksible/entaENGELment-/commit/a468a2958cc3317d69f425b0bb8b77fc4514a00b) src erstellen
+- 30.10. · [e7c07b1](https://github.com/fleksible/entaENGELment-/commit/e7c07b1de44eba6880af37cebad1c1966cf334fc) Aktualisieren von src
+- 30.10. · [94d5ab7](https://github.com/fleksible/entaENGELment-/commit/94d5ab7bc98ad410ef4aa8b5073a94c654a71ada) tests erstellen
+- 30.10. · [e545395](https://github.com/fleksible/entaENGELment-/commit/e5453954b1198a1a519f19406740ef83c0b3d1e0) Aktualisieren von tests
+- 30.10. · [15c2254](https://github.com/fleksible/entaENGELment-/commit/15c22542867f0a0c3243139fda6b45ba2dc05790) Aktualisieren von tests
+- 30.10. · [34d9df8](https://github.com/fleksible/entaENGELment-/commit/34d9df8121a3416814e7c4752a5b44cb2b8a0866) .github/workflows/ci.yml erstellen
+- 30.10. · [a8ed5ac](https://github.com/fleksible/entaENGELment-/commit/a8ed5ac7ac68320aee0e39dd14873dc7166e6155) CODEOWNERS erstellen
+- 30.10. · [181d752](https://github.com/fleksible/entaENGELment-/commit/181d752af4ed589cc7e774a97e5cbf67ef4d77df) CONTRIBUTING.md erstellen
+- 30.10. · [0e2a50f](https://github.com/fleksible/entaENGELment-/commit/0e2a50fd8bb57f981735e96404b8f8e1b34f8935) Aktualisieren von README.md
+- 30.10. · [3e7403d](https://github.com/fleksible/entaENGELment-/commit/3e7403d31c23b3ff51c1ba412a01f7b80c499065) Aktualisieren von tools
+- 30.10. · [f395817](https://github.com/fleksible/entaENGELment-/commit/f395817331e3f2cc705ef3898e35713e3bd386b9) Aktualisieren von adapters
+- 30.10. · [9ace0ca](https://github.com/fleksible/entaENGELment-/commit/9ace0ca0e1da3f115be503521b2e328b49c99513) Aktualisieren von tools
+- 30.10. · [03283cd](https://github.com/fleksible/entaENGELment-/commit/03283cd906e4bfd90f40acaac59d82d30c9bf273) Aktualisieren von src
+- 30.10. · [7622e01](https://github.com/fleksible/entaENGELment-/commit/7622e01a6f8d3f368c37979a5eff396ec83d24d0) Aktualisieren von tests
+- 30.10. · [ee80f77](https://github.com/fleksible/entaENGELment-/commit/ee80f77eef1adc2c549570bf3b943ff59142ddfa) Aktualisieren von tests
+- 30.10. · [e33d538](https://github.com/fleksible/entaENGELment-/commit/e33d538dcd7c17b4175ef8e436ea54b91466930c) Aktualisieren von tests
+- 30.10. · [2c2e752](https://github.com/fleksible/entaENGELment-/commit/2c2e752831ce05b315d6cc6c6e718a13ed269d01) Aktualisieren von ci.yml
+- 30.10. · [8c36fc9](https://github.com/fleksible/entaENGELment-/commit/8c36fc9c386ac1cf663101d3ede50021b6a984ed) Aktualisieren von ci.yml
+- 30.10. · [bb3cd9f](https://github.com/fleksible/entaENGELment-/commit/bb3cd9f00e79fe9b76e41b5696213455abd86e4e) Aktualisieren von ci.yml
+- 30.10. · [58e4f44](https://github.com/fleksible/entaENGELment-/commit/58e4f44b3612ffebc4d025cbe6b417719a1d55b3) /worlflows
+
+</details>
+
 ## November 2025
 
 **Neue Dokumente**
 
-- 12.11. · [Codebase Refactoring - Dokumentation](../REFACTOR_NOTES.md) · [#17](https://github.com/fleksible/entaENGELment-/pull/17)
+- 12.11. · [Codebase Refactoring - Dokumentation](../REFACTOR_NOTES.md)
 - 14.11. · [PULL\_REQUEST\_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) · [#2](https://github.com/fleksible/entaENGELment-/pull/2)
 - 14.11. · [Code of Conduct](../CODE_OF_CONDUCT.md) · [#2](https://github.com/fleksible/entaENGELment-/pull/2)
 - 14.11. · [Architekturskizze (Seed)](architecture.md) · [#2](https://github.com/fleksible/entaENGELment-/pull/2)
@@ -74,17 +115,15 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 29.12. · [DeepJump DevOps Tooling Kit — Annex (Functorial Index v3)](devops_tooling_kit_annex.md) · [#13](https://github.com/fleksible/entaENGELment-/pull/13)
 - 29.12. · [DUAL-DOKUMENT · WRAP + KONTEXTFENSTER-SCANNER](dual_dokument_wrap_kontextfenster_scanner.md) · [#14](https://github.com/fleksible/entaENGELment-/pull/14)
 
-<details><summary>Übernommene Änderungen (9)</summary>
+<details><summary>Übernommene Änderungen (7)</summary>
 
 - 22.12. · [#5](https://github.com/fleksible/entaENGELment-/pull/5) Add DeepJump DevOps toolkit and integrity workflows
 - 22.12. · [#8](https://github.com/fleksible/entaENGELment-/pull/8) MaintRepo maintenance: Kohärenz-Fixes + Verzeichnis-Stubs + CI Gateain repository coherence and consolidate indexes
 - 22.12. · [#9](https://github.com/fleksible/entaENGELment-/pull/9) CI: deepjump-ci.yml Secret-Fallback (analog zu ci.yml)
 - 29.12. · [#10](https://github.com/fleksible/entaENGELment-/pull/10) Fix smoke workflow to fail on pytest errors
-- 29.12. · [#7](https://github.com/fleksible/entaENGELment-/pull/7) Merge pull request #5 from fleksible/codex/finalize-devops-kit-implementation
 - 29.12. · [#11](https://github.com/fleksible/entaENGELment-/pull/11) Merge pull request #7 from fleksible/main
 - 29.12. · [#13](https://github.com/fleksible/entaENGELment-/pull/13) Update DeepJump README and add devops annex
 - 29.12. · [#14](https://github.com/fleksible/entaENGELment-/pull/14) Add dual-document wrap and context-window scanner documentation
-- 22.12. · [#6](https://github.com/fleksible/entaENGELment-/pull/6) Merge pull request #5 from fleksible/codex/finalize-devops-kit-implem…
 
 </details>
 
@@ -207,17 +246,14 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 
 </details>
 
-<details><summary>Übernommene Änderungen (74)</summary>
+<details><summary>Übernommene Änderungen (72)</summary>
 
-- 17.01. · [8277bcb](https://github.com/fleksible/entaENGELment-/commit/8277bcb13022c2d0296d3e058c08a8a859433b15) Add comprehensive test infrastructure
 - 02.01. · [#12](https://github.com/fleksible/entaENGELment-/pull/12) Update DeepJump README and add devops annex
-- 02.01. · [#17](https://github.com/fleksible/entaENGELment-/pull/17) Merge pull request #12 from fleksible/codex/update-readme-for-deepjump-integration
+- 02.01. · [a106e3a](https://github.com/fleksible/entaENGELment-/commit/a106e3a43e1932d3b5fd77fde87b36fa98d9ea80) Plugins/SynthosiaCore/SynthosiaCore.uplugin erstellen
 - 04.01. · [#19](https://github.com/fleksible/entaENGELment-/pull/19) Analyze repository essence and context
-- 03.01. · [#16](https://github.com/fleksible/entaENGELment-/pull/16) Merge pull request #12 from fleksible/codex/update-readme-for-deepjump-integration
 - 04.01. · [#18](https://github.com/fleksible/entaENGELment-/pull/18) Merge pull request #16 from fleksible/main
 - 04.01. · [#20](https://github.com/fleksible/entaENGELment-/pull/20) Fix ci-smoke.yml: Install pytest-cov for coverage flags
-- 02.01. · [#15](https://github.com/fleksible/entaENGELment-/pull/15) Merge pull request #12 from fleksible/codex/update-readme-for-deepjump-integration
-- 04.01. · [#21](https://github.com/fleksible/entaENGELment-/pull/21) Aktualisieren von PULL\_REQUEST\_TEMPLATE.md
+- 04.01. · [19a4163](https://github.com/fleksible/entaENGELment-/commit/19a41636186f68924b3e61e656497e5f6cabe56f) Aktualisieren von PULL\_REQUEST\_TEMPLATE.md
 - 04.01. · [#23](https://github.com/fleksible/entaENGELment-/pull/23) Claude/repo maintenance consolidation la2ek
 - 04.01. · [#22](https://github.com/fleksible/entaENGELment-/pull/22) Fix workflows and consolidate Makefile structure
 - 04.01. · [#24](https://github.com/fleksible/entaENGELment-/pull/24) Set up DeepJump operational protocol documentation
@@ -247,6 +283,7 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 15.01. · [#50](https://github.com/fleksible/entaENGELment-/pull/50) fix(port\_lint): remove Python 3.10+ strict keyword for Python 3.9 com…
 - 17.01. · [#52](https://github.com/fleksible/entaENGELment-/pull/52) FOKUS: Claude Code Guard-Setup
 - 17.01. · [#53](https://github.com/fleksible/entaENGELment-/pull/53) Create EntaENGELment visualization web app UI
+- 17.01. · [8277bcb](https://github.com/fleksible/entaENGELment-/commit/8277bcb13022c2d0296d3e058c08a8a859433b15) Add comprehensive test infrastructure
 - 17.01. · [522a263](https://github.com/fleksible/entaENGELment-/commit/522a2633586f49b592d14f446096102c11dd143a) Add source files required for tests
 - 17.01. · [dd65dcd](https://github.com/fleksible/entaENGELment-/commit/dd65dcd87231946359fefa8dfbb8d31098c54773) Add pygame to dev requirements for CI
 - 17.01. · [946223d](https://github.com/fleksible/entaENGELment-/commit/946223dcf5b03e83da942867ebb8778bfa18b825) Trigger CI rebuild with pygame dependency
@@ -268,10 +305,10 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - 19.01. · [#69](https://github.com/fleksible/entaENGELment-/pull/69) Create metrics
 - 19.01. · [e9b8b39](https://github.com/fleksible/entaENGELment-/commit/e9b8b3986cd7612bee5c1d31a2d7ec54bd3bbae8) Add FractalSense EntaENGELment initial project files
 - 19.01. · [#70](https://github.com/fleksible/entaENGELment-/pull/70) Fix missing numba module import error
-- 23.01. · [#74](https://github.com/fleksible/entaENGELment-/pull/74) chore: normalize YAML indentation for ARK\_OVL\_RO\_0001 (replace NBSP with ASCII spaces)
 - 23.01. · [#71](https://github.com/fleksible/entaENGELment-/pull/71) feat(p4): add P4 test plan, calibration/mapping receipts, manifest & overlay read-only contract
 - 23.01. · [#73](https://github.com/fleksible/entaENGELment-/pull/73) Resolve merge conflicts and align P4 receipts with manifest schema
 - 23.01. · [#75](https://github.com/fleksible/entaENGELment-/pull/75) fix(p4): align evidence\_ref pointers with manifest schema#72
+- 24.01. · [#74](https://github.com/fleksible/entaENGELment-/pull/74) chore: normalize YAML indentation for ARK\_OVL\_RO\_0001 (replace NBSP with ASCII spaces)
 - 24.01. · [#72](https://github.com/fleksible/entaENGELment-/pull/72) fix(p4): align evidence\_ref pointers with manifest schema
 - 24.01. · [#77](https://github.com/fleksible/entaENGELment-/pull/77) Replace typing.List/Dict/Tuple annotations with built-in generics
 - 24.01. · [#78](https://github.com/fleksible/entaENGELment-/pull/78) fix(sec): harden verify\_pointers against directory traversal
@@ -914,7 +951,7 @@ Dazu Paket-Wartung: 13.
 
 </details>
 
-<details><summary>Übernommene Änderungen (12)</summary>
+<details><summary>Übernommene Änderungen (13)</summary>
 
 - 02.11. · [#442](https://github.com/fleksible/entaENGELment-/pull/442) fix(stability): Fehlerschranke absichern, Eingabefehler kontrollieren, Richardson optional
 - 04.11. · [#451](https://github.com/fleksible/entaENGELment-/pull/451) docs(governance): menschliche Wirkungsfreigabe und technische Prüflast
@@ -925,13 +962,14 @@ Dazu Paket-Wartung: 13.
 - 05.11. · [#457](https://github.com/fleksible/entaENGELment-/pull/457) Close the Pillow findings by requiring Python \>=3.11 for FractalSense.
 - 05.11. · [#458](https://github.com/fleksible/entaENGELment-/pull/458) Raise the project Python floor to 3.11 after #457.
 - 06.11. · [#460](https://github.com/fleksible/entaENGELment-/pull/460) docs(annex): Witness-Wächter v0.2 als Konzeptnotiz (DESIGN\_ONLY)
+- 06.11. · [#459](https://github.com/fleksible/entaENGELment-/pull/459) vollständiger Python-Lock-Audit
 - 13.11. · [#467](https://github.com/fleksible/entaENGELment-/pull/467) Suchreparatur für Originalbytes, Datensatzidentität und Trefferausschnitt
 - 13.11. · [#470](https://github.com/fleksible/entaENGELment-/pull/470) Brücken-Platzhalter und private Suchausgabe absichern
 - 21.11. · [#478](https://github.com/fleksible/entaENGELment-/pull/478) Lean-Crosswalk v0.1 als ANNEX / SPEC-WIP (Nachweis A–E)
 
 </details>
 
-Dazu Paket-Wartung: 15.
+Dazu Paket-Wartung: 14.
 
 ## Dezember 2026
 
@@ -959,7 +997,7 @@ Dazu Paket-Wartung: 15.
 
 </details>
 
-<details><summary>Übernommene Änderungen (8)</summary>
+<details><summary>Übernommene Änderungen (9)</summary>
 
 - 07.12. · [#486](https://github.com/fleksible/entaENGELment-/pull/486) Audit-Fixes #481 und #484 gemeinsam übernehmen
 - 07.12. · [#485](https://github.com/fleksible/entaENGELment-/pull/485) Einstieg reproduzierbar – make nutzt .venv automatisch
@@ -969,6 +1007,7 @@ Dazu Paket-Wartung: 15.
 - 23.12. · [#506](https://github.com/fleksible/entaENGELment-/pull/506) docs(release): Changelog und Checkliste für v0.1.0-rc1
 - 25.12. · [#507](https://github.com/fleksible/entaENGELment-/pull/507) Chronik und Auskunft, das Repo erzählt seinen Weg im Wortlaut
 - 25.12. · [#508](https://github.com/fleksible/entaENGELment-/pull/508) Chronik nach #507 aufgefrischt
+- 25.12. · [#509](https://github.com/fleksible/entaENGELment-/pull/509) Auskunft nachgebessert, Chronik berichtigt
 
 </details>
 

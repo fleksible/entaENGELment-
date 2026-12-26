@@ -8,9 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Auskunft (`tools/auskunft.py`): six read-only questions answered from Git history with verbatim
-  quotes, date, PR and commit; the same over MCP (`tools/auskunft_mcp.py`, `.mcp.json`) and as the
+- Auskunft (`tools/auskunft.py`): seven read-only questions answered from Git history with verbatim
+  quotes, date, PR and commit, including what changed since a given day and which open items
+  name something that has moved on since; the same over MCP (`tools/auskunft_mcp.py`, `.mcp.json`) and as the
   skill `repo-auskunft`. Contract: `docs/annex/AUSKUNFT_v0_1.md`.
+- Auskunft follows a single statement: `herkunft <path> --stelle "<wording>"` shows where it stands
+  today, since when, and every earlier version verbatim, including removal and word-for-word
+  return. `spur` now says when a quoted passage, or the notice above it, changed later. Where merged
+  branches reached the same text, the answer says the history may be incomplete and names the steps
+  it leaves out.
 - `docs/CHRONIK.md`, a generated table of contents by date of arrival (`make chronik`), linked from
   README, WELCOME and the master index.
 
