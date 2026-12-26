@@ -602,6 +602,13 @@ class TestStelle:
         antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert (erwartet or "(1 Schritt,") in antwort
 
+    def test_gesuchte_ueberschrift_unter_neuer_ueberschrift(self, tmp_path):
+        w = _geschichte(
+            tmp_path / "r", *(f"# P\n\n## {u}\n\n### Resonanz trägt\n" for u in ("Belegt", "Offen"))
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "jetzt „Offen“ statt „Belegt“: ### Resonanz trägt" in antwort
+
     def test_neuer_titel_ist_ein_neuer_zusammenhang(self, tmp_path):
         w = _geschichte(
             tmp_path / "r", _gedanke(SATZ), _gedanke(SATZ).replace("# Gedanke", "# Verworfenes", 1)

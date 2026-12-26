@@ -1025,15 +1025,18 @@ class Fassung:
 
     @functools.cached_property
     def unter(self) -> dict[Stueck, str]:
-        """Alle Überschriften über jedem Absatz, ohne den Titel (nur Markdown)."""
+        """Alle Überschriften über jedem Absatz und jeder Überschrift, ohne den Titel (Markdown)."""
         ergebnis: dict[Stueck, str] = {}
         ueber: list[tuple[int, str]] = []
         for stueck in self.zeilen if self.pfad.endswith(".md") else ():
+            if stueck == self.titel:
+                continue
             text = stueck[0].lstrip("#")
-            if not (tiefe := len(stueck[0]) - len(text)):
-                ergebnis[stueck] = " › ".join(name for _, name in ueber)
-            elif stueck != self.titel:
-                ueber = [(t, name) for t, name in ueber if t < tiefe] + [(tiefe, text.strip())]
+            if tiefe := len(stueck[0]) - len(text):
+                ueber = [(t, name) for t, name in ueber if t < tiefe]
+            ergebnis[stueck] = " › ".join(name for _, name in ueber)
+            if tiefe:
+                ueber.append((tiefe, text.strip()))
         return ergebnis
 
     @functools.cached_property
