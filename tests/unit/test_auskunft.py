@@ -582,6 +582,20 @@ class TestStelle:
         antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert "## Heute (1 Stelle)" in antwort and f"fort:    {SATZ}" in antwort
 
+    def test_gleicher_satz_an_neuer_stelle_nimmt_dem_alten_nicht_sein_alter(self, tmp_path):
+        kopf = "# P\n\n## Neu\n\n"
+        w = _geschichte(
+            tmp_path / "r",
+            f"{kopf}Leer.\n\n## Alt\n\n{SATZ}\n",
+            f"{kopf}Leer.\n\n{SATZ}\n\n## Alt\n\n{SATZ}\n",
+            f"{kopf}Leer.\n\n{SATZ}\n",
+        )
+        mitte = auskunft.stelle(Repo(w.ort, "HEAD~1"), "docs/g.md", "Resonanz")
+        assert "unter „Neu“ · so seit 2026-02-01" in mitte
+        assert "unter „Alt“ · so seit 2026-01-01" in mitte
+        ende = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "unter „Neu“ · so seit 2026-02-01" in ende
+
     def test_ohne_gegenstueck_wird_keines_erfunden(self, tmp_path):
         anderes = "Resonanz heißt hier: Der Saal klingt nach."
         w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke(anderes))
@@ -690,6 +704,15 @@ class TestStelle:
         heute, weg = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz").split("## Weg hierher")
         assert "so seit 2026-01-01" in heute and "fort" not in heute
         assert "fort war es seit 2026-02-01" in weg
+
+    def test_datum_am_zeilenanfang_ist_kein_listenpunkt(self):
+        text = "Seit dem\n26. Juli gilt das.\n\n1. Eins\n   - darunter\n2. Zwei bis\n31. März\n"
+        assert [z for _, z in auskunft.absaetze(text)] == [
+            "Seit dem 26. Juli gilt das.",
+            "1. Eins",
+            "- darunter",
+            "2. Zwei bis 31. März",
+        ]
 
     def test_codeblock_endet_am_eigenen_zeichen(self):
         text = "```\n~~~\n# kein Titel\n```\n# Titel\nText\nweiter\n"
@@ -1032,6 +1055,15 @@ class TestSeitdem:
         assert "seitdem etwas getan: 1" in text
         assert "> Z. 3: Wegen #7\n  seitdem: PR #7" in text and "> Z. 7: Wegen #7\n" in text
         assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
+
+    def test_eingeschobener_gleicher_punkt_erbt_nicht_den_hinweis(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"docs/p.md": "# P\n\n## Neu\n\n## Alt\n\n- [ ] Wegen #7\n"})
+        w.commit("2026-01-02", "b (#7)", **{"docs/b.md": "# B\n"})
+        doppelt = "# P\n\n## Neu\n\n- [ ] Wegen #7\n\n## Alt\n\n- [ ] Wegen #7\n"
+        w.commit("2026-02-01", "c", **{"docs/p.md": doppelt})
+        tage = {n: c.datum for n, c in auskunft._notiert(Repo(w.ort), "docs/p.md").items()}
+        assert tage == {5: "2026-02-01", 9: "2026-01-01"}
 
     def test_mehrfach_umgezogenes_nennt_die_ankunft_am_heutigen_ort(self, tmp_path):
         w = Werkstatt(tmp_path / "r")

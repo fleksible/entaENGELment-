@@ -123,6 +123,8 @@ zustandslose Fassung 2026-07-28.
   „fort“ und „neu“ getrennt da, auch wenn das eine das andere ersetzt hat.
 - **Der Weg einer Stelle endet am Dokument.** Wandert ein Gedanke in eine andere Datei oder steht der
   Einwand anderswo, zeigt das nur `spur`. Ein Einwand in anderen Worten bleibt auch dort unsichtbar.
+- **Steht derselbe Satz mehrmals im Dokument,** ordnet die Umgebung zu, welcher seit wann dasteht.
+  Direkt nebeneinander ist das nicht zu entscheiden, und die Tage können vertauscht sein.
 - **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Schritte des anderen
   fehlen, und ein Tag kann zu spät liegen.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,

@@ -79,7 +79,8 @@ _KAESTCHEN = re.compile(r"^\s*[-*] \[ \]\s*(?:☐\s*)?(\S.*)$")
 _FOLGEZEILE = re.compile(r"^\s+(?![-*+] |\d+\. )\S")
 _MERGE_PR = re.compile(r"Merge (?:pull request|PR|dependency update) #(\d+)", re.I)
 _SQUASH_PR = re.compile(r"\(#(\d+)\)\s*$")
-_ABSATZ_BEGINN = re.compile(r"(?:[-*+•]|\d+[.)]|#{1,6})\s|\||---")
+_ABSATZ_BEGINN = re.compile(r"(?:[-*+•]|#{1,6})\s|\||---")
+_PUNKTNUMMER = re.compile(r"(\d{1,9})[.)]\s")
 _NUMMER = re.compile(r"(?<![\w&])#(\d+)\b")
 _VOID = re.compile(r"\bVOID-(?:[A-Z]+-)?\d+\b")
 _WARTUNG = re.compile(
@@ -971,7 +972,8 @@ def _worte(text: str) -> list[str]:
     return _WORT.findall(corpus_search.norm(text))
 
 
-Stueck = tuple[str, int]  # Wortlaut und das wievielte Mal er im Dokument steht
+Stueck = tuple[str, int]  # Wortlaut und eine Nummer, die gleiche Stellen auseinanderhält
+Ort = tuple[str, str]  # Überschrift darüber und die Zeile davor
 
 
 @dataclass(frozen=True)
@@ -982,6 +984,7 @@ class Fassung:
     pfad: str  # damals
     davor: list[Fassung]
     zeilen: dict[Stueck, int]
+    orte: dict[str, dict[Stueck, Ort]]
     seit: dict[Stueck, Commit]  # ohne Unterbrechung da seit
     dazu: list[Stueck]
     weg: list[Stueck]
@@ -1034,6 +1037,47 @@ def _pausen(repo: Repo, pfad: str) -> dict[str, tuple[Commit, str]]:
     return pausen
 
 
+def _zugeordnet(
+    stuecke: list[tuple[int, str]], text: str, davor: list[Fassung], frueher: Iterable[Stueck]
+) -> tuple[dict[Stueck, int], dict[str, dict[Stueck, Ort]]]:
+    """Gibt jeder Stelle die Kennung, die sie in der Fassung davor hatte.
+
+    Steht derselbe Wortlaut mehrmals da, entscheidet die Umgebung und erst zuletzt die Reihenfolge.
+    """
+    umgebung, ueberschrift, zeile_davor = [], "", ""
+    for zeile in map(str.strip, text.splitlines()):
+        umgebung.append((ueberschrift, zeile_davor))
+        zeile_davor = zeile or zeile_davor
+        ueberschrift = zeile if zeile.startswith("#") else ueberschrift
+    nummern = collections.defaultdict(list)
+    for nummer, wortlaut in stuecke:
+        nummern[wortlaut].append(nummer)
+
+    kennung: dict[int, Stueck] = {}
+    orte: dict[str, dict[Stueck, Ort]] = {}
+    for wortlaut, offen in nummern.items():
+        bekannt = {s: o for f in davor for s, o in f.orte.get(wortlaut, {}).items()}
+        vergeben = [n for _, n in bekannt]
+        for gleich in (
+            lambda a, b: a == b,
+            lambda a, b: a[1] == b[1],
+            lambda a, b: a[0] == b[0],
+            lambda a, b: True,
+        ):
+            for nummer in [n for n in offen if n not in kennung] if bekannt else ():
+                hier = umgebung[nummer - 1]
+                if treffer := next((s for s, o in bekannt.items() if gleich(o, hier)), None):
+                    kennung[nummer] = treffer
+                    del bekannt[treffer]
+        if rest := [n for n in offen if n not in kennung]:
+            alte = sorted(s for s in frueher if s[0] == wortlaut)
+            ab = max([-1, *vergeben, *(n for _, n in alte)]) + 1
+            weitere = itertools.chain(alte, ((wortlaut, n) for n in itertools.count(ab)))
+            kennung |= zip(rest, weitere, strict=False)
+        orte[wortlaut] = {kennung[n]: umgebung[n - 1] for n in offen}
+    return {kennung[n]: n for n, _ in stuecke}, orte
+
+
 def _verlauf(
     repo: Repo, pfad: str, zerlege: Callable[[str], list[tuple[int, str]]]
 ) -> list[Fassung]:
@@ -1056,12 +1100,8 @@ def _verlauf(
             for f in davor
             if not any(f is not g and repo.kannte(g.commit.sha, f.commit.sha) for g in davor)
         ]
-        zeilen: dict[Stueck, int] = {}
-        gleiche: collections.Counter[str] = collections.Counter()
-        for nummer, wortlaut in zerlege(text):
-            zeilen[wortlaut, gleiche[wortlaut]] = nummer
-            gleiche[wortlaut] += 1
         frueher = {s: c for f in direkt for s, c in fehlt[f.commit.sha].items()}
+        zeilen, orte = _zugeordnet(zerlege(text), text, direkt, frueher)
         dazu = [s for s in zeilen if not any(s in f.zeilen for f in direkt)]
         weg = [
             s
@@ -1080,7 +1120,7 @@ def _verlauf(
         zurueck = {s: frueher[s] for s in dazu if s in frueher}
         fehlt[commit.sha] = {s: c for s, c in frueher.items() if s not in zeilen}
         fehlt[commit.sha] |= dict.fromkeys(weg, commit)
-        folge.append(Fassung(commit, ort, direkt, zeilen, seit, dazu, weg, zurueck))
+        folge.append(Fassung(commit, ort, direkt, zeilen, orte, seit, dazu, weg, zurueck))
     return folge
 
 
@@ -1093,6 +1133,7 @@ def absaetze(text: str, fliesstext: bool = True) -> list[tuple[int, str]]:
         return [(n, z.strip()) for n, z in enumerate(text.splitlines(), 1) if z.strip()]
     teile: list[tuple[int, str]] = []
     offen = zitat = False
+    zaehler = 0  # letzter nummerierter Punkt; „am\n26. Juli“ beginnt keinen
     im_code = ""  # Zeichen, das den Codeblock wieder schließt
     for nummer, roh in enumerate(text.splitlines(), 1):
         zaun = roh.strip()[:3] if roh.lstrip().startswith(("```", "~~~")) else ""
@@ -1107,9 +1148,14 @@ def absaetze(text: str, fliesstext: bool = True) -> list[tuple[int, str]]:
         if not inhalt:
             offen = False
             continue
-        if offen and im_zitat == zitat and not _ABSATZ_BEGINN.match(inhalt):
+        nummer_davor = _PUNKTNUMMER.match(inhalt)
+        beginnt = _ABSATZ_BEGINN.match(inhalt) or (
+            nummer_davor and int(nummer_davor[1]) in (1, zaehler + 1)
+        )
+        if offen and im_zitat == zitat and not beginnt:
             teile[-1] = (teile[-1][0], f"{teile[-1][1]} {inhalt}")
         else:
+            zaehler = int(nummer_davor[1]) if nummer_davor else zaehler
             teile.append((nummer, f"> {inhalt}" if im_zitat else inhalt))
         offen, zitat = not inhalt.startswith("#"), im_zitat
     return teile

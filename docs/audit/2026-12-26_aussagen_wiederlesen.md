@@ -122,18 +122,21 @@ Keine neue Datei im Werkzeug, keine achte Frage, kein Speicher, keine Abhängigk
 
 | Behauptung | Gegenprobe | Ergebnis |
 |---|---|---|
-| Kein Schritt fehlt | 200 zufällige Geschichten ohne Zweige, Neuberechnung aus jedem Commit | 1273 von 1273 Schritten gleich, darunter 332 Rückkehren |
-| Auch mit Zweigen | 200 zufällige Geschichten mit Zweigen | 1654 von 1696 Schritten gleich; 41 fehlen und 1 heißt „neu“ statt „wieder da“, jedes Mal, weil zwei Zweige zum selben Text kamen |
-| „So seit“ stimmt hier | jeder Absatz aus 116 Dokumenten dieses Repos | 10508 von 10512 gleich; 4 im Masterindex zu spät datiert, gleiche Ursache |
-| Tests merken Fehler | 53 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
+| Kein Schritt fehlt | 194 zufällige Geschichten ohne Zweige, Neuberechnung aus jedem Commit | 1197 von 1197 Schritten gleich, darunter 311 Rückkehren |
+| Auch mit Zweigen | 165 zufällige Geschichten mit Zweigen | 1155 von 1184 Schritten gleich; 29 fehlen, jedes Mal, weil zwei Zweige zum selben Text kamen |
+| Gleiche Sätze behalten je ihr Alter | 300 Geschichten mit demselben Satz an mehreren Stellen | einzeln stehend 555 von 563 richtig; direkt nebeneinander nicht entscheidbar, oft vertauscht |
+| „So seit“ stimmt hier | jeder nur einmal vorkommende Absatz aus 117 Dokumenten dieses Repos | 9585 von 9589 gleich; 4 im Masterindex zu spät datiert, gleiche Ursache |
+| Tests merken Fehler | 56 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
 | Frühere Antworten bleiben | `offen` vorher und nachher | gleich |
 
 Im echten Repo ist bisher keine inhaltliche Aussage verschwunden und wortgleich zurückgekehrt. Fünf
 Zeilen taten das am selben Tag, alle technisch. Auch das ist ein Ergebnis.
 
-Codex fand drei weitere Lücken, die behoben sind: Ein entfernter Vorbehalt am Dokumentanfang blieb
-unbemerkt, ebenso ein Satz, den erst die Zusammenführung zweier Zweige fallen ließ, und `spur`
-zitierte ein später ersetztes Dokument ohne Warnung.
+Codex fand vier weitere Lücken, die behoben sind: Ein entfernter Vorbehalt am Dokumentanfang blieb
+unbemerkt, ebenso ein Satz, den erst die Zusammenführung zweier Zweige fallen ließ; `spur` zitierte
+ein später ersetztes Dokument ohne Warnung; und ein eingeschobener gleicher Satz übernahm das Alter
+des älteren. Beim Nachprüfen fiel auf, dass ein Datum am Zeilenanfang („26. Juli“) einen Satz teilte;
+auch das ist behoben.
 
 ## Nicht getan
 
