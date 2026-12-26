@@ -822,8 +822,18 @@ def _tage(daten: list[str]) -> str:
     return ", ".join(tage) if len(tage) <= 3 else f"{tage[0]} bis {tage[-1]}, {len(tage)} Tage"
 
 
-def _seither(repo: Repo, pfad: str, muster: Muster) -> list[str]:
+def _seither(repo: Repo, pfad: str, muster: Muster, zitiert: Commit) -> list[str]:
     """Ob sich die Absätze mit dem Begriff, oder die Hinweise über ihnen, seit der Ablage änderten."""
+    if not any(c is zitiert for c, _ in repo.lebenslauf.get(pfad, ())):
+        entfernt = [
+            c.datum
+            for c in repo.commits
+            if repo.kannte(c.sha, zitiert.sha)
+            and any(x.art == "D" and x.pfad == pfad for x in c.aenderungen)
+        ]
+        if entfernt:
+            heute = ", heute liegt dort ein anderes" if pfad in repo.baum else ""
+            return [f"  seither: Dokument entfernt {_tage(entfernt)}{heute}"]
     verlauf = _stellen_verlauf(repo, pfad)
     traegt = functools.cache(lambda s: bool(muster.in_suchform(corpus_search.norm(s[0]))))
     erste = next((i for i, f in enumerate(verlauf) if any(map(traegt, f.zeilen))), None)
@@ -899,7 +909,7 @@ def spur(
     if verweis := repo.link(damals, muster.fundstelle(repo.inhalte[blob])[0], commit.sha):
         zeilen.append(f"  {verweis}")
 
-    zeilen += _seither(repo, pfad, muster)
+    zeilen += _seither(repo, pfad, muster, commit)
 
     rest = [(p, e) for p, e in folge[1:] if nur is None or raum(p) == nur]
     if rest:
@@ -911,7 +921,7 @@ def spur(
             f"- {_herkunft_kurz(repo, commit)} · {raum(pfad)}{lage} · {pfad}{umzug}",
         )
         zeilen += _zitat(pfad, *muster.fundstelle(repo.inhalte[blob]))
-        zeilen += _seither(repo, pfad, muster)
+        zeilen += _seither(repo, pfad, muster, commit)
     if len(rest) > grenze:
         zeilen.append(f"… {len(rest) - grenze} weitere Dateien; mehr mit größerer Grenze.")
     return "\n".join(
@@ -1250,8 +1260,8 @@ def stelle(
     for s in stellen:
         pausen = [f for f in verlauf if s in f.zurueck]
         seither = f"so seit {_herkunft_kurz(repo, heute.seit[s])}"
-        if pausen:
-            zuerst = next(f for f in verlauf if s in f.zeilen)
+        zuerst = next(f for f in verlauf if s in f.zeilen)
+        if pausen and zuerst.commit is not heute.seit[s]:
             seither += (
                 f" · stand schon ab {zuerst.commit.datum} so da, "
                 f"dazwischen {len(pausen)}-mal fort"

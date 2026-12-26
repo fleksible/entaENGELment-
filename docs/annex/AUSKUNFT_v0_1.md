@@ -113,9 +113,10 @@ zustandslose Fassung 2026-07-28.
 - **Gleiches Wort ist nicht gleiche Bedeutung.** Ein Wort darf hier mehrere Register tragen.
 - **Ein offenes Kästchen ist kein offener Punkt.** Es heißt nur: damals nicht abgehakt.
 - **Ein Hinweis „seitdem“ heißt nicht erledigt, und kein Hinweis heißt nicht: noch offen.** Er
-  entsteht nur, wo ein Punkt eine Nummer, einen VOID oder einen Pfad nennt. Wurde ein Punkt auf
-  einem Zweig abgehakt und dort wieder geöffnet, zählt er ab dem Wiederöffnen, auch wenn er auf
-  `main` durchgehend offen stand; ein Hinweis kann dann fehlen.
+  entsteht nur, wo ein Punkt eine Nummer, einen VOID oder einen Pfad nennt. Stand ein
+  Punkt auf `main` durchgehend offen, während ihn ein Zweig abhakte und wieder öffnete, zählt der
+  frühere Tag. Endeten beide beim selben Text, kann es der Tag des Wiederöffnens sein; ein Hinweis
+  kann dann fehlen.
 - **Kein Treffer heißt nicht: nie da gewesen.** Bilder, PDFs, Paketlisten (`uv.lock` u. ä.) und
   Dateien über 4 MiB werden nicht durchsucht.
 - **„Vorher/nachher“ ist eine Vermutung** aus gemeinsamen Wörtern. Ohne deutliches Gegenstück steht

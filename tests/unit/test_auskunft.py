@@ -665,6 +665,32 @@ class TestStelle:
         antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert "bis 2026-02-01 schon ein Dokument mit anderem Inhalt" in antwort
 
+    def test_spur_warnt_wenn_das_zitierte_dokument_ersetzt_oder_entfernt_wurde(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-02-01", "weg")
+        spur = auskunft.spur(Repo(w.ort), "Resonanz")
+        assert f"> {SATZ}" in spur and "  seither: Dokument entfernt 2026-02-01\n" in spur
+        w.commit("2026-03-01", "neu", **{"docs/g.md": "# Anderes\n\nKeine Resonanz.\n"})
+        spur = auskunft.spur(Repo(w.ort), "Resonanz")
+        assert f"> {SATZ}" in spur
+        assert "seither: Dokument entfernt 2026-02-01, heute liegt dort ein anderes" in spur
+
+    def test_umweg_auf_einem_zweig_unterbricht_die_hauptlinie_nicht(self, tmp_path):
+        mitte = "\n\n".join(f"Absatz {n}" for n in range(8))
+        w = _geschichte(tmp_path / "r", _gedanke(f"{SATZ}\n\n{mitte}"))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "ohne", {"docs/g.md": _gedanke(mitte)})
+        w.dateien("2026-02-02", "wieder", {"docs/g.md": _gedanke(f"{SATZ}\n\n{mitte}\n\nEnde.")})
+        w.git("switch", "-q", "main")
+        w.dateien(
+            "2026-02-03", "Linie", {"docs/g.md": _gedanke(f"{SATZ}\n\n{mitte}", davor="Vor.")}
+        )
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        heute, weg = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz").split("## Weg hierher")
+        assert "so seit 2026-01-01" in heute and "fort" not in heute
+        assert "fort war es seit 2026-02-01" in weg
+
     def test_codeblock_endet_am_eigenen_zeichen(self):
         text = "```\n~~~\n# kein Titel\n```\n# Titel\nText\nweiter\n"
         assert [z for _, z in auskunft.absaetze(text)][-2:] == ["# Titel", "Text weiter"]
