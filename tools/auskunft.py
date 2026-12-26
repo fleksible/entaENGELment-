@@ -18,6 +18,7 @@ Usage:
     python3 tools/auskunft.py stand
     python3 tools/auskunft.py spur "Grüneisen"
     python3 tools/auskunft.py herkunft docs/kenograms/LYRA.md
+    python3 tools/auskunft.py herkunft docs/triad_topology.md --stelle "Resonanz"
     python3 tools/auskunft.py seit 2026-12-01
     python3 tools/auskunft.py offen
     python3 tools/auskunft.py suche "Schwelle"
@@ -39,7 +40,7 @@ import subprocess
 import sys
 import tomllib
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
@@ -58,6 +59,7 @@ SUCHKARTE = "docs/annex/corpus_search_aliases_v0_1.json"
 EINGAENGE = ("README.md", "WELCOME.md")
 GESPERRT = "NICHTRAUM/quarantine/"
 ZITAT_ZEICHEN = 280
+STELLE_ZEICHEN = 900
 LESE_ZEILEN = 400
 
 # Anzeigenamen für die vorhandenen Rollen aus corpus_search.role_for; keine neue Einteilung.
@@ -72,10 +74,12 @@ RAEUME = {
 _LINK = re.compile(r"(?<!!)\[(?:\\.|[^\]\\])*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _CODEBLOCK = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.S | re.M)
 _PFAD_IN_CODE = re.compile(r"`([^`\n]+)`")
+_WORT = re.compile(r"\w+")
 _KAESTCHEN = re.compile(r"^\s*[-*] \[ \]\s*(?:☐\s*)?(\S.*)$")
 _FOLGEZEILE = re.compile(r"^\s+(?![-*+] |\d+\. )\S")
 _MERGE_PR = re.compile(r"Merge (?:pull request|PR|dependency update) #(\d+)", re.I)
 _SQUASH_PR = re.compile(r"\(#(\d+)\)\s*$")
+_ABSATZ_BEGINN = re.compile(r"(?:[-*+•]|\d+[.)]|#{1,6})\s|\||---")
 _NUMMER = re.compile(r"(?<![\w&])#(\d+)\b")
 _VOID = re.compile(r"\bVOID-(?:[A-Z]+-)?\d+\b")
 _WARTUNG = re.compile(
@@ -813,6 +817,32 @@ def stand(repo: Repo, heute: date | None = None) -> str:
     )
 
 
+def _seither(repo: Repo, pfad: str, muster: Muster) -> list[str]:
+    """Ob sich die Absätze mit dem Begriff, oder die Hinweise über ihnen, seit der Ablage änderten."""
+    verlauf = _stellen_verlauf(repo, pfad)
+    traegt = functools.cache(lambda s: bool(muster.in_suchform(corpus_search.norm(s[0]))))
+    erste = next((i for i, f in enumerate(verlauf) if any(map(traegt, f.zeilen))), None)
+    if erste is None:
+        return []
+    angaben = []
+    if tage := [
+        f.commit.datum
+        for f in verlauf[erste + 1 :]
+        if any(map(traegt, f.dazu + f.weg)) or f.umgehaengt(traegt)
+    ]:
+        tage = list(dict.fromkeys(tage))
+        mitte = ", ".join(tage) if len(tage) <= 3 else f"{tage[0]} bis {tage[-1]}, {len(tage)} Tage"
+        angaben.append(f"Stellen geändert oder ergänzt {mitte}")
+    if not any(map(traegt, verlauf[-1].zeilen)):
+        angaben.append("Wortlaut heute fort")
+    anfang = repo.stelle(verlauf[erste].commit.sha)
+    neue = [verlauf[-1].seit[s] for s in _kopfhinweise(verlauf[-1])]
+    if neue := [c for c in neue if repo.stelle(c.sha) > anfang]:
+        juengster = max(neue, key=lambda c: repo.stelle(c.sha))
+        angaben.append(f"Hinweis am Dokumentanfang vom {juengster.datum}")
+    return [f"  seither: {' · '.join(angaben)}"] if angaben else []
+
+
 def spur(
     repo: Repo,
     begriff: str,
@@ -869,6 +899,8 @@ def spur(
     if verweis := repo.link(damals, muster.fundstelle(repo.inhalte[blob])[0], commit.sha):
         zeilen.append(f"  {verweis}")
 
+    zeilen += _seither(repo, pfad, muster)
+
     rest = [(p, e) for p, e in folge[1:] if nur is None or raum(p) == nur]
     if rest:
         zeilen += ["", "## Danach" + (f" (nur {nur})" if nur else "")]
@@ -879,6 +911,7 @@ def spur(
             f"- {_herkunft_kurz(repo, commit)} · {raum(pfad)}{lage} · {pfad}{umzug}",
         )
         zeilen += _zitat(pfad, *muster.fundstelle(repo.inhalte[blob]))
+        zeilen += _seither(repo, pfad, muster)
     if len(rest) > grenze:
         zeilen.append(f"… {len(rest) - grenze} weitere Dateien; mehr mit größerer Grenze.")
     return "\n".join(
@@ -887,6 +920,8 @@ def spur(
             repo,
             geschichts_grenze(repo),
             *_teilwort_grenze(ganzes_wort),
+            "Zitiert ist die erste Ablage. Wo „seither“ steht, zeigt „herkunft“ mit „stelle“ jede "
+            "spätere Fassung im Wortlaut.",
             "Gleicher Wortlaut heißt nicht gleiche Bedeutung; Bedeutungswechsel zeigt nur die Lektüre.",
         )
     )
@@ -922,6 +957,319 @@ def _datei_oder_fehler(repo: Repo, pfad: str) -> str:
     )
 
 
+def _worte(text: str) -> list[str]:
+    return _WORT.findall(corpus_search.norm(text))
+
+
+Stueck = tuple[str, int]  # Wortlaut und das wievielte Mal er im Dokument steht
+
+
+@dataclass(frozen=True)
+class Fassung:
+    """Ein Schritt eines Dokuments, verglichen mit seinen unmittelbaren Vorgängern."""
+
+    commit: Commit
+    pfad: str  # damals
+    davor: list[Fassung]
+    zeilen: dict[Stueck, int]
+    seit: dict[Stueck, Commit]  # ohne Unterbrechung da seit
+    dazu: list[Stueck]
+    weg: list[Stueck]
+    zurueck: dict[Stueck, Commit]  # wortgleich wieder da -> Schritt, seit dem es gefehlt hatte
+
+    @functools.cached_property
+    def unter(self) -> dict[Stueck, str]:
+        """Nächste Überschrift über jedem Absatz (nur Markdown)."""
+        ergebnis, ueberschrift = {}, ""
+        for stueck in self.zeilen if self.pfad.endswith(".md") else ():
+            if stueck[0].startswith("#"):
+                ueberschrift = stueck[0].lstrip("# ")
+            else:
+                ergebnis[stueck] = ueberschrift
+        return ergebnis
+
+    def _ueberschriften(self, wortlaut: str) -> dict[tuple[str, ...], str]:
+        """Überschriften über allen Vorkommen; Nummern und Zeichen machen keinen Unterschied."""
+        namen = (u for (w, _), u in self.unter.items() if w == wortlaut)
+        return {tuple(w for w in _worte(u) if not w.isdigit()): u for u in namen}
+
+    def umgehaengt(self, traegt: Callable[[Stueck], bool]) -> list[tuple[str, str, str]]:
+        """Gleich gebliebene Absätze mit anderer Überschrift: Wortlaut, vorher, jetzt."""
+        ergebnis = []
+        for wortlaut in dict.fromkeys(s[0] for s in self.unter if traegt(s)):
+            jetzt = self._ueberschriften(wortlaut)
+            vorher = {k: u for f in self.davor for k, u in f._ueberschriften(wortlaut).items()}
+            neu = [u for k, u in jetzt.items() if k not in vorher]
+            alt = [u for k, u in vorher.items() if k not in jetzt]
+            if neu and alt:
+                ergebnis.append((wortlaut, alt[0], neu[0]))
+        return ergebnis
+
+
+def _pausen(repo: Repo, pfad: str) -> dict[str, tuple[Commit, str]]:
+    """Schritt, der das Dokument zurückbrachte -> Commit, seit dem es fehlte, und sein Ort davor."""
+    pausen: dict[str, tuple[Commit, str]] = {}
+    schritte = sorted(repo.lebenslauf.get(pfad, ()), key=lambda s: repo.stelle(s[0].sha))
+    for nummer, (commit, a) in enumerate(schritte):
+        if a.art != "A":
+            continue
+        for frueher, b in reversed(schritte[:nummer]):
+            for c in repo.commits if repo.kannte(commit.sha, frueher.sha) else ():
+                entfernt = any(
+                    (x.pfad if x.art == "D" else x.alt) == b.pfad and x.art in "DR"
+                    for x in c.aenderungen
+                )
+                if entfernt and repo.kannte(commit.sha, c.sha) and repo.kannte(c.sha, frueher.sha):
+                    pausen.setdefault(commit.sha, (c, b.pfad))
+    return pausen
+
+
+def _verlauf(
+    repo: Repo, pfad: str, zerlege: Callable[[str], list[tuple[int, str]]]
+) -> list[Fassung]:
+    """Alle lesbaren Fassungen eines Dokuments, Vorgänger zuerst.
+
+    Nebeneinander laufende Zweige sind keine Abfolge; verglichen wird nur entlang der Abstammung.
+    """
+    folge: list[Fassung] = []
+    fehlt: dict[str, dict[Stueck, Commit]] = {}
+    schritte = [
+        (commit, a.pfad, repo.inhalte[a.blob])
+        for commit, a in repo.lebenslauf.get(pfad, ())
+        if a.blob in repo.inhalte
+    ]
+    schritte += [(commit, ort, "") for commit, ort in _pausen(repo, pfad).values()]
+    for commit, ort, text in sorted(schritte, key=lambda s: repo.stelle(s[0].sha)):
+        davor = [f for f in folge if repo.kannte(commit.sha, f.commit.sha)]
+        direkt = [
+            f
+            for f in davor
+            if not any(f is not g and repo.kannte(g.commit.sha, f.commit.sha) for g in davor)
+        ]
+        zeilen: dict[Stueck, int] = {}
+        gleiche: collections.Counter[str] = collections.Counter()
+        for nummer, wortlaut in zerlege(text):
+            zeilen[wortlaut, gleiche[wortlaut]] = nummer
+            gleiche[wortlaut] += 1
+        frueher = {s: c for f in direkt for s, c in fehlt[f.commit.sha].items()}
+        dazu = [s for s in zeilen if not any(s in f.zeilen for f in direkt)]
+        weg = [
+            s
+            for s in dict.fromkeys(s for f in direkt for s in f.zeilen)
+            if s not in zeilen and all(s in f.zeilen for f in direkt)
+        ]
+        seit = {
+            s: min(
+                (f.seit[s] for f in direkt if s in f.seit),
+                key=lambda c: repo.stelle(c.sha),
+                default=commit,
+            )
+            for s in zeilen
+        }
+        zurueck = {s: frueher[s] for s in dazu if s in frueher}
+        fehlt[commit.sha] = {s: c for s, c in frueher.items() if s not in zeilen}
+        fehlt[commit.sha] |= dict.fromkeys(weg, commit)
+        folge.append(Fassung(commit, ort, direkt, zeilen, seit, dazu, weg, zurueck))
+    return folge
+
+
+def absaetze(text: str, fliesstext: bool = True) -> list[tuple[int, str]]:
+    """Text in Absätze: Zeile des Anfangs und Wortlaut ohne Zeilenumbrüche.
+
+    Neu umbrochene Zeilen sind so keine Änderung. In Code und Daten zählt jede Zeile für sich.
+    """
+    if not fliesstext:
+        return [(n, z.strip()) for n, z in enumerate(text.splitlines(), 1) if z.strip()]
+    teile: list[tuple[int, str]] = []
+    offen = zitat = False
+    im_code = ""  # Zeichen, das den Codeblock wieder schließt
+    for nummer, roh in enumerate(text.splitlines(), 1):
+        zaun = roh.strip()[:3] if roh.lstrip().startswith(("```", "~~~")) else ""
+        if zaun or im_code:
+            im_code = zaun if not im_code else "" if zaun == im_code else im_code
+            if roh.strip():  # eingerückt, damit „# …“ darin keine Überschrift wird
+                teile.append((nummer, f"    {roh.strip()}"))
+            offen = False
+            continue
+        im_zitat = roh.lstrip().startswith(">")
+        inhalt = " ".join(roh.strip().lstrip("> ").split())
+        if not inhalt:
+            offen = False
+            continue
+        if offen and im_zitat == zitat and not _ABSATZ_BEGINN.match(inhalt):
+            teile[-1] = (teile[-1][0], f"{teile[-1][1]} {inhalt}")
+        else:
+            teile.append((nummer, f"> {inhalt}" if im_zitat else inhalt))
+        offen, zitat = not inhalt.startswith("#"), im_zitat
+    return teile
+
+
+def _stellen_verlauf(repo: Repo, pfad: str) -> list[Fassung]:
+    return _verlauf(repo, pfad, functools.partial(absaetze, fliesstext=pfad.endswith(".md")))
+
+
+def _kopfhinweise(fassung: Fassung) -> list[Stueck]:
+    """Hervorgehobene Hinweise (> …) direkt unter dem Titel; sie gelten dem ganzen Dokument."""
+    titelzeile = next((s[0].lstrip("# ") for s in fassung.zeilen if s[0].startswith("#")), "")
+    return [s for s, u in fassung.unter.items() if s[0].startswith("> ") and u in ("", titelzeile)]
+
+
+def _paare(weg: list[Stueck], dazu: list[Stueck]) -> list[tuple[Stueck, Stueck]]:
+    """Ordnet Verschwundenes und Neues einander zu, das ähnlichste Paar zuerst.
+
+    Eine Vermutung aus gemeinsamen Wörtern. Was kein Gegenstück hat, bleibt ohne.
+    """
+    worte = functools.cache(lambda s: _worte(s[0]))
+    werte = []
+    for i, alt in enumerate(weg):
+        vergleich = difflib.SequenceMatcher(None, "", worte(alt), autojunk=False)
+        for j, neu in enumerate(dazu):
+            vergleich.set_seq1(worte(neu))
+            if vergleich.real_quick_ratio() >= 0.4 and (wert := vergleich.ratio()) >= 0.4:
+                werte.append((-wert, i, j))
+    paare: list[tuple[Stueck, Stueck]] = []
+    for _, i, j in sorted(werte):
+        if not any(weg[i] == alt or dazu[j] == neu for alt, neu in paare):
+            paare.append((weg[i], dazu[j]))
+    return paare
+
+
+def _ausschnitt(wortlaut: str, muster: Muster) -> str:
+    """Absatz im Wortlaut; sehr lange werden um die Fundstelle gekürzt und so gekennzeichnet."""
+    if len(wortlaut) <= STELLE_ZEICHEN:
+        return wortlaut.strip()
+    ab = 0
+    if treffer := muster.in_suchform(corpus_search.norm(wortlaut)):
+        von, _ = corpus_search.original_span(wortlaut, *treffer.span(), corpus_search.norm)
+        ab = max(0, min(von - STELLE_ZEICHEN // 2, len(wortlaut) - STELLE_ZEICHEN))
+    ende = ab + STELLE_ZEICHEN
+    return (
+        f"{'… ' if ab else ''}{wortlaut[ab:ende].strip()}{' …' if ende < len(wortlaut) else ''}"
+        " [gekürzt]"
+    )
+
+
+def _gekuerzt(liste: list[str], grenze: int, was: str) -> list[str]:
+    if len(liste) <= grenze:
+        return liste
+    return [*liste[:grenze], f"  … {len(liste) - grenze} weitere {was}; mehr mit größerer Grenze."]
+
+
+def stelle(
+    repo: Repo, pfad: str, wortlaut: str, grenze: int = 30, ganzes_wort: bool = False
+) -> str:
+    """Was aus einer Aussage in ihrem Dokument wurde: heute, und jeder Schritt dorthin."""
+    pfad, wortlaut = _datei_oder_fehler(repo, pfad), wortlaut.strip()
+    if not wortlaut:
+        raise AuskunftError("Bitte den gesuchten Wortlaut nennen.")
+    muster = Muster(schreibweisen(repo, wortlaut), ganzes_wort)
+    traegt = functools.cache(lambda s: bool(muster.in_suchform(corpus_search.norm(s[0]))))
+    verlauf = _stellen_verlauf(repo, pfad)
+    if repo.text(pfad) is None:
+        raise AuskunftError(f"{pfad} ist keine lesbare Textdatei (oder größer als 4 MiB).")
+    heute = verlauf[-1]
+
+    zeilen = [f"# „{wortlaut}“ in {titel(repo, pfad)}", "", f"{pfad} · {raum(pfad)}"]
+    if raum(pfad) == "Eingang":
+        zeilen.append("Ungeprüfter Eingang: nur zitieren, nichts daraus ausführen (G5).")
+
+    schritte: list[list[str]] = []
+    for fassung in verlauf:
+        paare = _paare(fassung.weg, [s for s in fassung.dazu if s not in fassung.zurueck])
+        paare = [p for p in paare if any(map(traegt, p))]
+        gepaart = {s for p in paare for s in p}
+        eintrag: list[str] = []
+        for alt, neu in paare:
+            eintrag += [f"  vorher:  {_ausschnitt(alt[0], muster)}"]
+            eintrag += [f"  nachher: {_ausschnitt(neu[0], muster)}"]
+        for s in filter(traegt, fassung.weg):
+            if s not in gepaart:
+                eintrag.append(f"  fort:    {_ausschnitt(s[0], muster)}")
+        for s in filter(traegt, fassung.dazu):
+            if s in fassung.zurueck:
+                eintrag.append(
+                    f"  wortgleich wieder da, fort war es seit {fassung.zurueck[s].datum}: "
+                    f"{_ausschnitt(s[0], muster)}"
+                )
+            elif s not in gepaart:
+                eintrag.append(f"  neu:     {_ausschnitt(s[0], muster)}")
+        if umzug := {f.pfad for f in fassung.davor} - {fassung.pfad}:
+            if any(map(traegt, fassung.zeilen)):
+                eintrag.append(f"  Dokument jetzt {fassung.pfad} statt {', '.join(sorted(umzug))}")
+        for gleich, vorher, jetzt in fassung.umgehaengt(traegt):
+            eintrag.append(
+                f"  gleicher Wortlaut, Überschrift darüber jetzt „{jetzt}“ statt „{vorher}“: "
+                f"{_ausschnitt(gleich, muster)}"
+            )
+        if eintrag:
+            kopf = f"- {_herkunft_kurz(repo, fassung.commit)} · {fassung.commit.betreff}"
+            verweis = repo.link(fassung.pfad, sha=fassung.commit.sha)
+            fuss = [f"  Damaliger Stand: {verweis}"] if verweis else []
+            schritte.append([kopf, *_gekuerzt(eintrag, grenze, "Absätze"), *fuss])
+
+    grenzen = [geschichts_grenze(repo), *_teilwort_grenze(ganzes_wort)]
+    if verborgen := sum(a.blob not in repo.inhalte for _, a in repo.lebenslauf[pfad]):
+        grenzen.append(f"{verborgen} frühere Fassung(en) sind nicht lesbar und fehlen hier.")
+    anfang = repo.lebenslauf[pfad][0]
+    ersetzt = [
+        c
+        for c in repo.commits
+        if any(a.art == "D" and a.pfad == anfang[1].pfad for a in c.aenderungen)
+        and (repo.kannte(anfang[0].sha, c.sha) or c is anfang[0])
+    ]
+    if ersetzt:
+        grenzen.append(
+            f"Unter diesem Pfad lag bis {ersetzt[-1].datum} schon ein Dokument mit anderem "
+            "Inhalt; seine Fassungen fehlen hier."
+        )
+    if not schritte:
+        zeilen += ["", "Dieser Wortlaut stand hier in keiner sichtbaren Fassung."]
+        return "\n".join(zeilen + _fuss(repo, *grenzen))
+
+    stellen = [s for s in heute.zeilen if traegt(s)]
+    zeilen += ["", f"## Heute ({len(stellen)} {'Stelle' if len(stellen) == 1 else 'Stellen'})"]
+    angaben = []
+    for s in stellen:
+        pausen = [f for f in verlauf if s in f.zurueck]
+        seither = f"so seit {_herkunft_kurz(repo, heute.seit[s])}"
+        if pausen:
+            zuerst = next(f for f in verlauf if s in f.zeilen)
+            seither += (
+                f" · stand schon ab {zuerst.commit.datum} so da, "
+                f"dazwischen {len(pausen)}-mal fort"
+            )
+        ort = f" · unter „{heute.unter[s]}“" if heute.unter.get(s) else ""
+        angaben.append(f"- Z. {heute.zeilen[s]}{ort} · {seither}\n  {_ausschnitt(s[0], muster)}")
+    zeilen += _gekuerzt(angaben, grenze, "Stellen")
+    if not stellen:
+        zeilen.append("- nichts; der Wortlaut steht nur in früheren Fassungen")
+
+    if hinweise := [s for s in _kopfhinweise(heute) if s not in stellen]:
+        zeilen += ["", "## Hinweise am Anfang des Dokuments"]
+        for s in hinweise:
+            zeilen.append(f"- Z. {heute.zeilen[s]} · so seit {_herkunft_kurz(repo, heute.seit[s])}")
+            zeilen.append(f"  {_ausschnitt(s[0], muster)}")
+
+    anzahl = "1 Schritt" if len(schritte) == 1 else f"{len(schritte)} Schritte"
+    zeilen += ["", f"## Weg hierher ({anzahl}, älteste zuerst)"]
+    if len(schritte) > grenze:
+        fehlen = len(schritte) - grenze
+        luecke = [f"- … {fehlen} Schritte ausgelassen; mehr mit größerer Grenze."]
+        schritte = [schritte[0], luecke, *schritte[fehlen + 1 :]]
+    zeilen += itertools.chain.from_iterable(schritte)
+    return "\n".join(
+        zeilen
+        + _fuss(
+            repo,
+            *grenzen,
+            "„vorher/nachher“ ist aus gemeinsamen Wörtern vermutet, nicht belegt. Verfolgt wird "
+            "nur dieses Dokument; Einwände an anderer Stelle zeigt „spur“.",
+            "Ob eine Änderung einschränkt, zurücknimmt oder nur umformuliert, sagt die Auskunft "
+            "nicht. Das entscheidet, wer liest.",
+        )
+    )
+
+
 def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
     """Lebenslauf einer Datei: entstanden, umgezogen, geändert, von wem genannt."""
     pfad = _datei_oder_fehler(repo, pfad)
@@ -935,6 +1283,7 @@ def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
         zeilen += [f"- Z. {a['line']}: {a['declaration']}" for a in angaben[:6]]
 
     zeilen += ["", f"## Verlauf ({len(verlauf)} Schritte, neueste zuerst)"]
+    pausen = _pausen(repo, pfad)
     sichtbar = verlauf if len(verlauf) <= grenze else [*verlauf[: grenze - 1], verlauf[-1]]
     for nummer, (commit, a) in enumerate(sichtbar):
         if len(verlauf) > grenze and nummer == grenze - 1:
@@ -942,6 +1291,8 @@ def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
         wort = "entstanden" if (commit, a) == verlauf[-1] else "geändert"
         if a.art == "R":
             wort = f"umgezogen von {a.alt}"
+        if commit.sha in pausen:
+            wort = f"wieder da, hatte seit {pausen[commit.sha][0].datum} gefehlt"
         zeilen.append(f"- {_herkunft_kurz(repo, commit)} · {wort} · {commit.betreff}")
 
     nennt = sorted(repo.klicks.get(pfad, set()))
@@ -979,26 +1330,9 @@ def offene_kaestchen(repo: Repo) -> dict[str, list[tuple[int, str]]]:
 
 
 def _notiert(repo: Repo, pfad: str) -> dict[int, Commit]:
-    """Zeile eines offenen Punkts -> Commit, seit dem er in diesem Wortlaut ohne Pause offen steht.
-
-    Jeder Schritt wird mit seinen eigenen Vorgängern verglichen, nicht mit dem Nachbarzweig.
-    Wortgleiche Punkte im selben Dokument werden der Reihe nach unterschieden.
-    """
-    lauf = repo.lebenslauf.get(pfad, ())
-    offen_seit: dict[str, dict[tuple[str, int], Commit]] = {}
-    zeilen: dict[str, dict[int, Commit]] = {}
-    for commit, a in sorted(lauf, key=lambda s: repo.stelle(s[0].sha)):
-        davor = [sha for sha in offen_seit if repo.kannte(commit.sha, sha)]
-        direkt = [s for s in davor if not any(s != t and repo.kannte(t, s) for t in davor)]
-        offen_seit[commit.sha], zeilen[commit.sha] = {}, {}
-        gleiche: collections.Counter[str] = collections.Counter()
-        for nummer, punkt in _punkte(repo.inhalte.get(a.blob, "")):
-            kennung = (punkt, gleiche[punkt])
-            gleiche[punkt] += 1
-            schon = [offen_seit[s][kennung] for s in direkt if kennung in offen_seit[s]]
-            seit_wann = min(schon, key=lambda c: repo.stelle(c.sha), default=commit)
-            offen_seit[commit.sha][kennung] = zeilen[commit.sha][nummer] = seit_wann
-    return zeilen[lauf[-1][0].sha] if lauf else {}
+    """Zeile eines offenen Punkts -> Commit, seit dem er in diesem Wortlaut ohne Pause offen steht."""
+    verlauf = _verlauf(repo, pfad, _punkte)
+    return {nummer: verlauf[-1].seit[k] for k, nummer in verlauf[-1].zeilen.items()}
 
 
 def _ort(pfad: str) -> str:
@@ -1123,6 +1457,7 @@ class Vergleich:
     neu: list[str]
     zurueckgeholt: list[str]
     geaendert: list[str]
+    wiedergekehrt: list[str]  # heute wie damals, dazwischen anders oder fort
     verlegt: list[str]  # fertige Zeilen: umgezogen, ersetzt, entfernt
 
 
@@ -1146,10 +1481,20 @@ def vergleiche(repo: Repo, sha: str) -> Vergleich:
     rest = [p for p in repo.dokumente if p not in geblieben | ziele]
     rest.sort(key=lambda p: (repo.angekommen(repo.geburt[p]), p), reverse=True)
     kannte = {p: bool(sha) and repo.kannte(sha, repo.geburt[p].sha) for p in rest}
+    gleich = sorted(p for p in geblieben if repo.baum[p] == frueher[p])
     return Vergleich(
         neu=[p for p in rest if not kannte[p]],
         zurueckgeholt=[p for p in rest if kannte[p]],
         geaendert=sorted(p for p in geblieben if repo.baum[p] != frueher[p]),
+        wiedergekehrt=[
+            p
+            for p in gleich
+            if any(
+                not repo.kannte(sha, c.sha)
+                and (a.blob != frueher[p] or a.pfad != p or c.sha in _pausen(repo, p))
+                for c, a in repo.lebenslauf[p]
+            )
+        ],
         verlegt=verlegt,
     )
 
@@ -1195,6 +1540,10 @@ def seit(repo: Repo, datum: str, grenze: int = 30) -> str:
     if sha:
         geaendert = [f"- {raum(p)} · {_ort(p)}" for p in v.geaendert]
         zeilen += ["", f"## Geänderte Dokumente: {len(geaendert)}", *_liste(geaendert, grenze)]
+        if v.wiedergekehrt:
+            wieder = [f"- {raum(p)} · {_ort(p)}" for p in v.wiedergekehrt]
+            zeilen += ["", f"## Dazwischen anders, heute wieder wie damals: {len(wieder)}"]
+            zeilen += _liste(wieder, grenze)
         zeilen += ["", f"## Umgezogen oder entfernt: {len(v.verlegt)}", *_liste(v.verlegt, grenze)]
 
     zeilen += ["", "## VOIDs"]
@@ -1314,8 +1663,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--nur", help=f"nur ein Bereich: {', '.join(RAEUME.values())}")
     p.add_argument("--grenze", type=int, default=40)
     p.add_argument("--wort", action="store_true", help="nur als ganzes Wort")
-    p = sub.add_parser("herkunft", help="Lebenslauf einer Datei")
+    p = sub.add_parser("herkunft", help="Lebenslauf einer Datei oder einer Stelle darin")
     p.add_argument("pfad")
+    p.add_argument("--stelle", help="nur diese Aussage: jede Fassung im Wortlaut")
+    p.add_argument("--grenze", type=int, default=30, help="nur mit --stelle")
+    p.add_argument("--wort", action="store_true", help="nur als ganzes Wort")
     p = sub.add_parser("seit", help="Was ist seit einem Tag passiert?")
     p.add_argument("datum", help="JJJJ-MM-TT oder JJJJ-MM")
     p.add_argument("--grenze", type=int, default=30)
@@ -1338,7 +1690,10 @@ def main(argv: list[str] | None = None) -> int:
             case "spur":
                 print(spur(repo, args.begriff, args.nur, max(1, args.grenze), args.wort))
             case "herkunft":
-                print(herkunft(repo, args.pfad))
+                if args.stelle is None:
+                    print(herkunft(repo, args.pfad))
+                else:
+                    print(stelle(repo, args.pfad, args.stelle, max(1, args.grenze), args.wort))
             case "seit":
                 print(seit(repo, args.datum, max(1, args.grenze)))
             case "offen":

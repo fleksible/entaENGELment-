@@ -14,7 +14,8 @@ Werkzeug fasst nichts zusammen, bewertet nichts und schreibt nichts.
   jedes mit einem Klick zum Original.
 - **Fragen:** In einem Chat mit einer KI-Instanz, die Zugriff auf das Repo hat, genügt eine
   gewöhnliche Frage. Zum Beispiel: „Wie kam die Schwelle ins Repo?“, „Woher stammt dieses
-  Dokument?“, „Was ist passiert, seit ich vor drei Wochen zuletzt da war?“ Die Instanz findet die Anleitung im Repo.
+  Dokument?“, „Was ist passiert, seit ich vor drei Wochen zuletzt da war?“, „Was wurde aus dem Satz
+  über die Resonanz?“ Die Instanz findet die Anleitung im Repo.
 
 ## Die sieben Fragen
 
@@ -23,6 +24,7 @@ Werkzeug fasst nichts zusammen, bewertet nichts und schreibt nichts.
 | Wo stehen wir? | `stand` | Letzte Übernahmen, Entscheidungen, offene VOIDs; ob der Klon hinter GitHub liegt |
 | Wie kam ein Wort hierher? | `spur "Grüneisen"` | Erste Ablage und jede weitere Datei, im damaligen Wortlaut |
 | Woher kommt diese Datei? | `herkunft docs/kenograms/LYRA.md` | Entstehung, Umzüge, Änderungen, wer sie nennt |
+| … und eine Aussage darin? | `herkunft docs/triad_topology.md --stelle "Resonanz"` | Wo sie heute steht, seit wann, und jede Fassung im Wortlaut |
 | Was ist seither passiert? | `seit 2026-12-01` | Übernahmen, neue, geänderte und umgezogene Dokumente, VOID-Wechsel, neu notierte Punkte |
 | Was ist offen? | `offen` | Aktive VOIDs und nie abgehakte Punkte; zuerst die, bei denen sich etwas getan hat |
 | Wo steht etwas? | `suche "Membran"` | Dateien im heutigen Stand mit erster Fundstelle |
@@ -49,7 +51,33 @@ abgehakt wird nichts.
 
 [ANNEX] `seit` vergleicht mit dem letzten Stand der Hauptlinie vor dem genannten Tag. Es zählt der
 Kalendertag, an dem etwas ankam, nicht wann es geschrieben wurde. Die Hauptlinie reicht dabei über
-den Neuanfang vom 17. Januar 2026 hinweg bis zum ersten Commit vom 13. September 2025.
+den Neuanfang vom 17. Januar 2026 hinweg bis zum ersten Commit vom 13. September 2025. Ein Dokument,
+das heute wieder so dasteht wie damals, aber dazwischen anders war, wird eigens genannt.
+
+## Zu einer Aussage zurückkehren
+
+[ANNEX] Derselbe Satz kann nie angefasst oder eingeschränkt, gestrichen und wortgleich
+zurückgeholt worden sein. Dem heutigen Text sieht man das nicht an. `herkunft … --stelle` zeigt
+deshalb beides: wo der Wortlaut heute steht und den Weg dorthin.
+
+- **Heute:** jede Stelle für sich, mit Überschrift darüber und dem Tag, seit dem sie ohne
+  Unterbrechung so dasteht. Hat eine Korrektur eine zweite Stelle übersehen, stehen beide da.
+- **Hinweise am Anfang des Dokuments:** hervorgehobene Zeilen (`> …`) unter dem Titel, mit Tag. Sie
+  können den Anspruch eines Satzes ändern, ohne den Satz zu berühren.
+- **Weg hierher:** vorher und nachher, neu, fort, „wortgleich wieder da, fort war es seit …“,
+  andere Überschrift, Umzug des Dokuments.
+
+[ANNEX] `spur` zitiert weiterhin die erste Ablage und sagt mit „seither“ dazu, ob sich die Stellen
+oder die Hinweise über ihnen danach verändert haben. Fehlt „seither“, blieb beides, wie es war.
+
+[ANNEX] Kein Wort der Antwort bewertet. Ob eine Änderung einschränkt, zurücknimmt oder nur
+umformuliert, und was die frühere Fassung heute bedeutet, entscheidet, wer liest. „Dieser Wortlaut
+stand hier in keiner sichtbaren Fassung“ ist eine vollständige Antwort.
+
+[MODEL] Vorbild ist [LOG-ZN-ORBIT-001](../rzt/LOG_ZN_ORBIT_001.md), „Wiederkehr ist nicht
+Identität“: Der Endpunkt gleicht sich, die Zahl der Umläufe steht nur im Weg. „Stand schon ab …
+so da, dazwischen 1-mal fort“ überträgt diesen Gedanken auf Text. Das ist eine Anlehnung und belegt
+den Operator nicht; `VOID-LOGZN-001` bleibt offen.
 
 ## Anschluss für KI-Instanzen
 
@@ -90,6 +118,12 @@ zustandslose Fassung 2026-07-28.
   `main` durchgehend offen stand; ein Hinweis kann dann fehlen.
 - **Kein Treffer heißt nicht: nie da gewesen.** Bilder, PDFs, Paketlisten (`uv.lock` u. ä.) und
   Dateien über 4 MiB werden nicht durchsucht.
+- **„Vorher/nachher“ ist eine Vermutung** aus gemeinsamen Wörtern. Ohne deutliches Gegenstück steht
+  „fort“ und „neu“ getrennt da, auch wenn das eine das andere ersetzt hat.
+- **Der Weg einer Stelle endet am Dokument.** Wandert ein Gedanke in eine andere Datei oder steht der
+  Einwand anderswo, zeigt das nur `spur`. Ein Einwand in anderen Worten bleibt auch dort unsichtbar.
+- **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Ein Tag kann dann zu
+  spät liegen.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,
   bleibt die Angabe leer.
 

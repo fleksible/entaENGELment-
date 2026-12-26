@@ -415,6 +415,317 @@ class TestHerkunft:
         assert "quarantine" not in str(absage.value)
 
 
+SATZ = "Zwei Stränge beschreiben dieselbe Struktur. Das ist Resonanz."
+ENGER = "Zwei Stränge beschreiben ähnliche Strukturen. Ob das Resonanz ist, bleibt ungeprüft."
+
+
+def _gedanke(satz: str, davor: str = "", ueber: str = "Befund") -> str:
+    return f"# Gedanke\n\n{davor}\n\n## {ueber}\n\nEin Anfang.\n\n{satz}\n\nEin Schluss.\n"
+
+
+def _geschichte(ort: Path, *fassungen: str) -> Werkstatt:
+    """Gleiche Tage, gleiche Commit-Texte: Nur der Weg der Aussage kann sich unterscheiden."""
+    w = Werkstatt(ort)
+    for nummer, text in enumerate(fassungen, 1):
+        w.dateien(f"2026-0{nummer}-01", "docs: überarbeitet", {"docs/g.md": text})
+    return w
+
+
+@pytest.fixture(scope="module")
+def wege(tmp_path_factory: pytest.TempPathFactory) -> tuple[Repo, Repo]:
+    """Zwei Entwicklungen mit identischem Endzustand: ohne und mit Umweg."""
+    ort = tmp_path_factory.mktemp("wege")
+    gerade = _geschichte(ort / "gerade", *[_gedanke(SATZ)] * 4)
+    umweg = _geschichte(
+        ort / "umweg", _gedanke(SATZ), _gedanke(ENGER), _gedanke(""), _gedanke(SATZ)
+    )
+    baeume = {w.git("rev-parse", "HEAD^{tree}") for w in (gerade, umweg)}
+    assert len(baeume) == 1, "Der Vergleich gilt nur bei identischem Endzustand."
+    return Repo(gerade.ort), Repo(umweg.ort)
+
+
+class TestStelle:
+    """Zurückkehren zu einer Aussage: Was hat sich an ihr und um sie herum verändert?"""
+
+    def test_gleicher_endzustand_verdeckt_den_umweg_nicht(self, wege):
+        gerade, umweg = (auskunft.stelle(r, "docs/g.md", "Resonanz") for r in wege)
+        assert f"so seit 2026-01-01 · {wege[0].commits[0].sha[:8]}\n" in gerade
+        assert "(1 Schritt," in gerade and "fort" not in gerade.split("---")[0]
+        heute, weg = umweg.split("## Weg hierher")
+        assert "so seit 2026-04-01" in heute
+        assert "stand schon ab 2026-01-01 so da, dazwischen 1-mal fort" in heute
+        schritte = weg.split("\n- ")
+        assert len(schritte) == 5
+        assert f"vorher:  {SATZ}\n  nachher: {ENGER}" in schritte[2]
+        assert f"fort:    {ENGER}" in schritte[3]
+        assert f"wortgleich wieder da, fort war es seit 2026-02-01: {SATZ}" in schritte[4]
+
+    def test_der_heutige_text_allein_verraet_den_umweg_nicht(self, wege):
+        """Deshalb braucht es den Weg: Lesen und Suchen antworten in beiden Fällen gleich."""
+        for frage in (
+            lambda r: auskunft.lesen(r, "docs/g.md"),
+            lambda r: auskunft.suche(r, "Resonanz"),
+        ):
+            gerade, umweg = (frage(r).split("\n---\n")[0] for r in wege)
+            assert gerade == umweg
+
+    def test_spur_sagt_dass_sich_seither_etwas_geaendert_hat(self, wege):
+        gerade, umweg = (auskunft.spur(r, "Resonanz") for r in wege)
+        assert "  seither:" not in gerade
+        assert (
+            "  seither: Stellen geändert oder ergänzt 2026-02-01, 2026-03-01, 2026-04-01" in umweg
+        )
+
+    def test_wer_erst_nach_dem_umweg_zurueckkehrt_erfaehrt_davon(self, wege):
+        gerade, umweg = (auskunft.seit(r, "2026-02") for r in wege)
+        assert "## Geänderte Dokumente: 0" in gerade and "## Geänderte Dokumente: 0" in umweg
+        assert "Dazwischen anders" not in gerade
+        assert "## Dazwischen anders, heute wieder wie damals: 1\n- Inhalt · docs/g.md" in umweg
+        assert "Dazwischen anders" not in auskunft.seit(wege[1], "2026-05")
+
+    @pytest.mark.parametrize("weg", ["geloescht", "verschoben"])
+    def test_entfernt_oder_verlegt_und_wieder_wie_damals(self, tmp_path, weg):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        if weg == "geloescht":
+            w.git("rm", "-q", "docs/g.md")
+            w.commit("2026-02-01", "weg")
+            w.commit("2026-03-01", "zurück", **{"docs/g.md": _gedanke(SATZ)})
+        else:
+            w.git("mv", "docs/g.md", "docs/h.md")
+            w.commit("2026-02-01", "weg")
+            w.git("mv", "docs/h.md", "docs/g.md")
+            w.commit("2026-03-01", "zurück")
+        assert "wieder wie damals: 1\n" in auskunft.seit(Repo(w.ort), "2026-01-15")
+
+    def test_auskunft_urteilt_nicht_ueber_die_aenderung(self, wege):
+        text = auskunft.stelle(wege[1], "docs/g.md", "Resonanz").lower()
+        for urteil in ("widerlegt", "veraltet", "ungültig", "korrigiert", "überholt"):
+            assert urteil not in text
+
+    def test_unveraenderter_satz_unter_neuem_vorbehalt(self, tmp_path):
+        """Der Satz bleibt, sein Geltungsanspruch nicht: Hinweis darüber, andere Überschrift."""
+        hinweis = "> **Grenze:** nur eine Metapher."
+        w = _geschichte(
+            tmp_path / "r",
+            _gedanke(SATZ),
+            _gedanke(SATZ, davor=hinweis),
+            _gedanke(SATZ, davor=hinweis, ueber="Verworfen"),
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "unter „Verworfen“ · so seit 2026-01-01" in antwort
+        kopf = antwort.split("## Hinweise am Anfang des Dokuments")[1].split("## Weg")[0]
+        assert "so seit 2026-02-01" in kopf and hinweis in kopf
+        assert "Überschrift darüber jetzt „Verworfen“ statt „Befund“" in antwort
+        spur = auskunft.spur(Repo(w.ort), "Resonanz")
+        assert (
+            "Stellen geändert oder ergänzt 2026-03-01 · Hinweis am Dokumentanfang vom 2026-02-01"
+            in spur
+        )
+
+    def test_hinweis_weiter_unten_gilt_nicht_dem_ganzen_dokument(self, tmp_path):
+        text = _gedanke(f"{SATZ}\n\n> Zitat mitten im Text") + "\n```\n> Ausgabe\n```\n"
+        antwort = auskunft.stelle(Repo(_geschichte(tmp_path / "r", text).ort), "docs/g.md", SATZ)
+        assert "Hinweise am Anfang" not in antwort
+
+    @pytest.mark.parametrize(
+        "spaeter",
+        [
+            SATZ.replace(" ", "\n", 3),  # neu umbrochen
+            f"Noch ein Absatz davor.\n\n{SATZ}",
+        ],
+    )
+    def test_umbruch_und_nachbarn_sind_keine_aenderung(self, tmp_path, spaeter):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke(spaeter))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "(1 Schritt," in antwort and "so seit 2026-01-01" in antwort
+
+    def test_neue_nummer_vor_der_ueberschrift_ist_kein_neuer_zusammenhang(self, tmp_path):
+        w = _geschichte(
+            tmp_path / "r", _gedanke(SATZ, ueber="3. Befund"), _gedanke(SATZ, ueber="4. Befund")
+        )
+        assert "(1 Schritt," in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+
+    def test_fruehere_formulierung_bleibt_neben_der_neuen_sichtbar(self, tmp_path):
+        """Eine Korrektur, die eine zweite Stelle übersah: Beide stehen da, mit ihrem Tag."""
+        w = _geschichte(
+            tmp_path / "r",
+            _gedanke(f"{SATZ}\n\n- Fazit: Resonanz ohne Koordination"),
+            _gedanke(f"{ENGER}\n\n- Fazit: Resonanz ohne Koordination"),
+        )
+        heute = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz").split("## Weg")[0]
+        assert "## Heute (2 Stellen)" in heute
+        neu, alt = heute.split("\n- ")[1:]
+        assert "so seit 2026-02-01" in neu and ENGER in neu
+        assert "so seit 2026-01-01" in alt and "- Fazit" in alt
+
+    def test_eine_von_zwei_gleichen_stellen_verschwindet(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(f"{SATZ}\n\n{SATZ}"), _gedanke(SATZ))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "## Heute (1 Stelle)" in antwort and f"fort:    {SATZ}" in antwort
+
+    def test_ohne_gegenstueck_wird_keines_erfunden(self, tmp_path):
+        anderes = "Resonanz heißt hier: Der Saal klingt nach."
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke(anderes))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert f"fort:    {SATZ}" in antwort and f"neu:     {anderes}" in antwort
+        assert "vorher:" not in antwort
+
+    def test_jede_umformulierung_findet_ihr_eigenes_gegenstueck(self, tmp_path):
+        lang, kurz = "Resonanz trägt den Saal bis in die letzte Reihe", "Resonanz trägt den Saal"
+        w = _geschichte(
+            tmp_path / "r",
+            _gedanke(f"{kurz}\n\n{lang}"),
+            _gedanke(f"{lang} hinein\n\n{kurz} nicht"),
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert antwort.count("  vorher: ") == 2
+        assert f"vorher:  {lang}\n  nachher: {lang} hinein\n" in antwort
+        assert f"vorher:  {kurz}\n  nachher: {kurz} nicht\n" in antwort
+
+    def test_umformulierung_ohne_das_gesuchte_wort_bleibt_sichtbar(self, tmp_path):
+        ohne = SATZ.replace("Resonanz", "Ähnlichkeit")
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke(ohne))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert f"vorher:  {SATZ}\n  nachher: {ohne}" in antwort
+
+    def test_spur_nennt_spaetere_aenderung_je_datei_und_nur_neue_hinweise(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        hinweis = "> Stand: Entwurf."
+        w.dateien("2026-01-01", "a", {"a.md": _gedanke(SATZ, davor=hinweis)})
+        w.dateien("2026-01-02", "b", {"b.md": _gedanke(SATZ, davor=hinweis)})
+        w.dateien("2026-02-01", "c", {"b.md": _gedanke(ENGER, davor=hinweis)})
+        erste, danach = auskunft.spur(Repo(w.ort), "Resonanz").split("## Danach")
+        assert "seither:" not in erste
+        assert "seither: Stellen geändert oder ergänzt 2026-02-01\n" in danach
+
+    def test_verschwundenes_und_nie_dagewesenes(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke(""))
+        r = Repo(w.ort)
+        antwort = auskunft.stelle(r, "docs/g.md", "Resonanz")
+        assert "steht nur in früheren Fassungen" in antwort and f"fort:    {SATZ}" in antwort
+        assert "Wortlaut heute fort" in auskunft.spur(r, "Resonanz")
+        nichts = auskunft.stelle(r, "docs/g.md", "Obertonreihe")
+        assert "Dieser Wortlaut stand hier in keiner sichtbaren Fassung." in nichts
+        assert "## Weg" not in nichts
+        with pytest.raises(AuskunftError, match="Wortlaut"):
+            auskunft.stelle(r, "docs/g.md", "  ")
+
+    def test_folgt_dem_umzug_und_zeigt_den_damaligen_ort(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.schreibe("pyproject.toml", PYPROJECT)
+        w.git("add", "-A")
+        w.git("mv", "docs/g.md", "docs/neu.md")
+        w.commit("2026-02-01", "Umzug")
+        w.dateien("2026-03-01", "enger", {"docs/neu.md": _gedanke(ENGER)})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/neu.md", "Resonanz")
+        assert "(3 Schritte" in antwort
+        assert "Dokument jetzt docs/neu.md statt docs/g.md" in antwort
+        assert "/docs/g.md" in antwort and "/docs/neu.md" in antwort
+
+    def test_ganzes_dokument_entfernt_und_wieder_abgelegt(self, tmp_path):
+        """Verworfen heißt manchmal: Datei gelöscht. Auch diese Pause bleibt sichtbar."""
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-02-01", "weg")
+        w.commit("2026-03-01", "zurück", **{"docs/g.md": _gedanke(SATZ)})
+        r = Repo(w.ort)
+        antwort = auskunft.stelle(r, "docs/g.md", "Resonanz")
+        assert "so seit 2026-03-01" in antwort and "dazwischen 1-mal fort" in antwort
+        assert f"fort war es seit 2026-02-01: {SATZ}" in antwort
+        assert "wieder da, hatte seit 2026-02-01 gefehlt" in auskunft.herkunft(r, "docs/g.md")
+        assert "Stellen geändert oder ergänzt 2026-02-01, 2026-03-01" in auskunft.spur(
+            r, "Resonanz"
+        )
+
+    def test_neu_angelegt_unter_altem_pfad_nennt_die_luecke(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        assert "schon ein Dokument" not in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-02-01", "weg")
+        w.commit("2026-03-01", "neu", **{"docs/g.md": "# Anderes\n\nResonanz, neu gedacht.\n"})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "bis 2026-02-01 schon ein Dokument mit anderem Inhalt" in antwort
+
+    def test_codeblock_endet_am_eigenen_zeichen(self):
+        text = "```\n~~~\n# kein Titel\n```\n# Titel\nText\nweiter\n"
+        assert [z for _, z in auskunft.absaetze(text)][-2:] == ["# Titel", "Text weiter"]
+
+    def test_nebeneinander_laufende_zweige_sind_keine_abfolge(self, tmp_path):
+        """Was auf einem Zweig fehlt, weil es dort nie ankam, ist nicht verschwunden."""
+        w = _geschichte(tmp_path / "r", _gedanke("Mitte."))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "Zweig", {"docs/g.md": _gedanke(f"Mitte.\n\n{SATZ}")})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-03-01", "Linie", {"docs/g.md": _gedanke("Mitte.", davor="Vorwort.")})
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "(1 Schritt," in antwort and "so seit 2026-02-01" in antwort
+        assert "PR #9" in antwort
+
+    def test_auf_einem_zweig_gestrichenes_verschwindet_nur_einmal(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "gestrichen", {"docs/g.md": _gedanke("")})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-02", "Linie", {"docs/g.md": _gedanke(SATZ, davor="Vorwort.")})
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        w.dateien("2026-03-01", "später", {"docs/g.md": _gedanke("", davor="Anderes Vorwort.")})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert antwort.count("fort:  ") == 1 and "· gestrichen" in antwort
+
+    def test_hinweis_und_text_ohne_leerzeile_bleiben_getrennt(self):
+        text = "Text\n> Hinweis,\n> zweite Zeile\nweiter\n"
+        stuecke = [z for _, z in auskunft.absaetze(text)]
+        assert stuecke == ["Text", "> Hinweis, zweite Zeile", "weiter"]
+
+    def test_daten_und_code_zaehlen_zeilenweise(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.dateien("2026-01-01", "a", {"m.yml": "status: OPEN\ntitel: x\n"})
+        w.dateien("2026-02-01", "b", {"m.yml": "status: CLOSED\ntitel: x\n"})
+        antwort = auskunft.stelle(Repo(w.ort), "m.yml", "status")
+        assert "fort:    status: OPEN" in antwort or "vorher:  status: OPEN" in antwort
+        assert "titel" not in antwort
+
+    def test_kuerzungen_sind_sichtbar(self, tmp_path):
+        w = _geschichte(
+            tmp_path / "r", *[_gedanke(f"Resonanz {n}. " + "x " * 600) for n in range(1, 6)]
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz", grenze=2)
+        assert "(5 Schritte" in antwort and "3 Schritte ausgelassen" in antwort
+        assert antwort.count("[gekürzt]") and "Resonanz 1." in antwort and "Resonanz 5." in antwort
+        viele = "\n\n".join(f"Resonanz {n}" for n in range(5))
+        w = _geschichte(tmp_path / "s", _gedanke(viele))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz", grenze=2)
+        assert "3 weitere Stellen" in antwort and "3 weitere Absätze" in antwort
+
+    def test_ganzes_wort_und_ungepruefter_eingang(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.dateien("2026-01-01", "a", {"INBOX/n.md": "Sie blieben.\n\nDie Liebe.\n"})
+        r = Repo(w.ort)
+        assert "## Heute (2 Stellen)" in auskunft.stelle(r, "INBOX/n.md", "Liebe")
+        antwort = auskunft.stelle(r, "INBOX/n.md", "Liebe", ganzes_wort=True)
+        assert "## Heute (1 Stelle)" in antwort and "Ungeprüfter Eingang" in antwort
+
+    def test_quarantaene_und_bilder_bleiben_zu(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.dateien("2026-01-01", "a", {"NICHTRAUM/quarantine/x.md": SATZ, "b.png": "x"})
+        for pfad in ("NICHTRAUM/quarantine/x.md", "b.png"):
+            with pytest.raises(AuskunftError):
+                auskunft.stelle(Repo(w.ort), pfad, "Resonanz")
+
+    def test_fassung_aus_der_quarantaene_fehlt_mit_ansage(self, tmp_path):
+        lang = _gedanke(f"{SATZ}\n\n" + "\n\n".join(f"Absatz {n}" for n in range(30)))
+        w = _geschichte(tmp_path / "r", lang)
+        (w.ort / "NICHTRAUM/quarantine").mkdir(parents=True)
+        w.git("mv", "docs/g.md", "NICHTRAUM/quarantine/g.md")
+        w.commit("2026-02-01", "weg", **{"NICHTRAUM/quarantine/g.md": f"{lang}\nResonanz GEHEIM\n"})
+        w.git("mv", "NICHTRAUM/quarantine/g.md", "docs/g.md")
+        w.commit("2026-03-01", "zurück", **{"docs/g.md": lang})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "GEHEIM" not in antwort
+        assert "1 frühere Fassung(en) sind nicht lesbar und fehlen hier." in antwort
+
+
 class TestStandUndOffen:
     def test_kaestchen_mit_folgezeile_ohne_vorlagen_und_eingang(self, repo):
         text = auskunft.offen(repo, heute=HEUTE)
@@ -1046,6 +1357,17 @@ class TestMcp:
         ergebnis = _frage(auskunft_mcp.Server(werk.ort), "tools/call", frage)["result"]
         assert ergebnis["isError"] is False and "- … 2 weitere" in ergebnis["content"][0]["text"]
 
+    def test_weg_einer_stelle_kommt_auch_hier_an(self, wege):
+        angaben = {"pfad": "docs/g.md", "stelle": "resonanz", "grenze": 2, "ganzes_wort": True}
+        for argumente, erwartet in (
+            (angaben, "2 Schritte ausgelassen"),
+            ({"pfad": "docs/g.md"}, "## Verlauf (4 Schritte"),
+        ):
+            frage = {"name": "herkunft", "arguments": argumente}
+            ergebnis = _frage(auskunft_mcp.Server(wege[1].wurzel), "tools/call", frage)["result"]
+            assert ergebnis["isError"] is False and erwartet in ergebnis["content"][0]["text"]
+            assert ("Wortteile" in ergebnis["content"][0]["text"]) is False
+
     def test_neuer_commit_gilt_ohne_neustart(self, tmp_path):
         w = Werkstatt(tmp_path / "r")
         w.commit("2026-01-02", "a", **{"a.md": "# A\n"})
@@ -1097,6 +1419,7 @@ class TestKommandozeile:
             ["stand"],
             ["spur", "Brücke", "--nur", "Inhalt"],
             ["herkunft", "docs/bruecke.md"],
+            ["herkunft", "docs/bruecke.md", "--stelle", "Brücke", "--grenze", "1", "--wort"],
             ["seit", "2026-02", "--grenze", "5"],
             ["offen", "--seit", "2026-01"],
             ["suche", "Brücke", "--wort"],

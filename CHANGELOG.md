@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quotes, date, PR and commit, including what changed since a given day and which open items
   name something that has moved on since; the same over MCP (`tools/auskunft_mcp.py`, `.mcp.json`) and as the
   skill `repo-auskunft`. Contract: `docs/annex/AUSKUNFT_v0_1.md`.
+- Auskunft follows a single statement: `herkunft <path> --stelle "<wording>"` shows where it stands
+  today, since when, and every earlier version verbatim, including removal and word-for-word
+  return. `spur` now says when a quoted passage, or the notice above it, changed later.
 - `docs/CHRONIK.md`, a generated table of contents by date of arrival (`make chronik`), linked from
   README, WELCOME and the master index.
 
