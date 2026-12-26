@@ -124,7 +124,8 @@ zustandslose Fassung 2026-07-28.
 - **Der Weg einer Stelle endet am Dokument.** Wandert ein Gedanke in eine andere Datei oder steht der
   Einwand anderswo, zeigt das nur `spur`. Ein Einwand in anderen Worten bleibt auch dort unsichtbar.
 - **Steht derselbe Satz mehrmals im Dokument,** ordnet die Umgebung zu, welcher seit wann dasteht.
-  Direkt nebeneinander ist das nicht zu entscheiden, und die Tage können vertauscht sein.
+  Stehen beide direkt nebeneinander oder kamen sie auf getrennten Zweigen dazu, können die Tage
+  vertauscht sein. `--stelle` sagt das unter den heutigen Stellen.
 - **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Schritte des anderen
   fehlen, und ein Tag kann zu spät liegen. `herkunft` sagt dann „Dieser Weg kann unvollständig sein“
   und nennt die ausgelassenen Schritte; `spur` weist unter „seither“ darauf hin. Bei `--stelle` steht

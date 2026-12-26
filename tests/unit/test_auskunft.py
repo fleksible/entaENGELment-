@@ -513,8 +513,9 @@ class TestStelle:
         w.commit("2026-02-01", "weg")
         w.git("switch", "-q", "main")
         w.commit("2026-02-02", "Linie", **{"a.md": "# A\n"})
-        w.git("merge", "-q", "--no-ff", "-s", "ours", "-m", "behalten", "zweig")
-        assert "Dazwischen anders" not in auskunft.seit(Repo(w.ort), "2026-01-15")
+        w.git("merge", "-q", "--no-ff", "-s", "ours", "-m", "behalten", "zweig", tag="2026-03-01")
+        antwort = auskunft.seit(Repo(w.ort), "2026-01-15")
+        assert "a.md" in antwort and "Dazwischen anders" not in antwort
 
     def test_spur_sagt_wenn_eine_spaetere_fassung_nicht_lesbar_ist(self, tmp_path, monkeypatch):
         monkeypatch.setattr(auskunft.corpus_search, "MAX_BYTES", 2000)
@@ -622,6 +623,27 @@ class TestStelle:
         assert "unter „Alt“ · so seit 2026-01-01" in mitte
         ende = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert "unter „Neu“ · so seit 2026-02-01" in ende
+
+    def test_gleiche_saetze_von_zwei_zweigen_tragen_den_vorbehalt(self, tmp_path):
+        """Welche Stelle von welchem Zweig kam, wird nicht rekonstruiert, sondern gesagt."""
+        teile = "# P\n\n## Eins\n\n{}\n\n" + "Mitte.\n\n" * 9 + "## Zwei\n\n{}\n"
+        w = _geschichte(tmp_path / "r", teile.format("Leer.", "Offen."))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "Zweig", {"docs/g.md": teile.format(SATZ, "Offen.")})
+        assert "vertauscht" not in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        w.git("switch", "-q", "main")
+        w.dateien("2026-03-01", "Linie", {"docs/g.md": teile.format("Leer.", SATZ)})
+        w.git("merge", "-q", "--no-ff", "-m", "vereint", "zweig", tag="2026-04-01")
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "## Heute (2 Stellen)" in antwort and "vertauscht sein" in antwort
+
+    def test_zwei_gleiche_saetze_ruecken_unter_eine_ueberschrift(self, tmp_path):
+        getrennt = f"# P\n\n## Geprüft\n\n{SATZ}\n\n## Vermutung\n\n{SATZ}\n"
+        vereint = f"# P\n\n## Geprüft\n\n## Vermutung\n\n{SATZ}\n\n{SATZ}\n"
+        w = _geschichte(tmp_path / "r", getrennt, vereint)
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "Überschrift darüber jetzt „Vermutung“ statt „Geprüft“" in antwort
+        assert "Stellen geändert oder ergänzt 2026-02-01" in auskunft.spur(Repo(w.ort), "Resonanz")
 
     def test_zweite_gleiche_stelle_beim_zusammenfuehren_geht_nicht_verloren(self, tmp_path):
         """Ein Zweig strich den Satz, einer behielt ihn, die Zusammenführung setzt einen zweiten."""

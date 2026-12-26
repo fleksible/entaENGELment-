@@ -1034,21 +1034,17 @@ class Fassung:
                 ergebnis[stueck] = ueberschrift
         return ergebnis
 
-    def _ueberschriften(self, wortlaut: str) -> dict[tuple[str, ...], str]:
-        """Überschriften über allen Vorkommen; Nummern und Zeichen machen keinen Unterschied."""
-        namen = (u for (w, _), u in self.unter.items() if w == wortlaut)
-        return {tuple(w for w in _worte(u) if not w.isdigit()): u for u in namen}
-
     def umgehaengt(self, traegt: Callable[[Stueck], bool]) -> list[tuple[str, str, str]]:
         """Gleich gebliebene Absätze mit anderer Überschrift: Wortlaut, vorher, jetzt."""
+
+        def kern(ueberschrift: str) -> list[str]:  # Nummern und Zeichen machen keinen Unterschied
+            return [w for w in _worte(ueberschrift) if not w.isdigit()]
+
         ergebnis = []
-        for wortlaut in dict.fromkeys(s[0] for s in self.unter if traegt(s)):
-            jetzt = self._ueberschriften(wortlaut)
-            vorher = {k: u for f in self.davor for k, u in f._ueberschriften(wortlaut).items()}
-            neu = [u for k, u in jetzt.items() if k not in vorher]
-            alt = [u for k, u in vorher.items() if k not in jetzt]
-            if neu and alt:
-                ergebnis.append((wortlaut, alt[0], neu[0]))
+        for s in filter(traegt, self.unter):
+            vorher = [f.unter[s] for f in self.davor if s in f.unter]
+            if vorher and kern(self.unter[s]) not in map(kern, vorher):
+                ergebnis.append((s[0], vorher[0], self.unter[s]))
         return ergebnis
 
 
@@ -1384,6 +1380,11 @@ def stelle(
         ort = f" · unter „{heute.unter[s]}“" if heute.unter.get(s) else ""
         angaben.append(f"- Z. {heute.zeilen[s]}{ort} · {seither}\n  {_ausschnitt(s[0], muster)}")
     zeilen += _gekuerzt(angaben, grenze, "Stellen")
+    if any(len(f.orte.get(w, ())) > 1 for w, _ in stellen for f in verlauf):
+        zeilen.append(
+            "Derselbe Satz steht oder stand hier mehrfach; die Tage können zwischen den Stellen "
+            "vertauscht sein."
+        )
     if not stellen:
         zeilen.append("- nichts; der Wortlaut steht nur in früheren Fassungen")
 
