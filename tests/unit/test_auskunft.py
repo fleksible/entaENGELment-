@@ -546,8 +546,7 @@ class TestStelle:
         assert "Überschrift darüber jetzt „Verworfen“ statt „Befund“" in antwort
         spur = auskunft.spur(Repo(w.ort), "Resonanz")
         assert (
-            "Stellen geändert oder ergänzt 2026-03-01 · Hinweis am Dokumentanfang geändert 2026-02-01"
-            in spur
+            "Stellen geändert oder ergänzt 2026-03-01 · Dokumentanfang geändert 2026-02-01" in spur
         )
 
     def test_entfernter_vorbehalt_bleibt_sichtbar(self, tmp_path):
@@ -556,18 +555,16 @@ class TestStelle:
         w = _geschichte(tmp_path / "r", _gedanke(SATZ, davor=hinweis), _gedanke(SATZ))
         antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert "so seit 2026-01-01" in antwort and "(2 Schritte" in antwort
-        assert f"Hinweis am Dokumentanfang fort: {hinweis}" in antwort
+        assert f"Dokumentanfang fort: {hinweis}" in antwort
         spur = auskunft.spur(Repo(w.ort), "Resonanz")
-        assert "  seither: Hinweis am Dokumentanfang geändert 2026-02-01\n" in spur
+        assert "  seither: Dokumentanfang geändert 2026-02-01\n" in spur
 
     def test_mit_dem_dokument_verschwindet_nicht_eigens_der_hinweis(self, tmp_path):
         w = _geschichte(tmp_path / "r", _gedanke(SATZ, davor="> Hinweis."))
         w.git("rm", "-q", "docs/g.md")
         w.commit("2026-02-01", "weg")
         w.commit("2026-03-01", "zurück", **{"docs/g.md": _gedanke(SATZ, davor="> Hinweis.")})
-        assert "Hinweis am Dokumentanfang" not in auskunft.stelle(
-            Repo(w.ort), "docs/g.md", "Resonanz"
-        )
+        assert "Dokumentanfang" not in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
 
     def test_hinweis_weiter_unten_gilt_nicht_dem_ganzen_dokument(self, tmp_path):
         text = _gedanke(f"{SATZ}\n\n> Zitat mitten im Text") + "\n```\n> Ausgabe\n```\n"
@@ -591,6 +588,28 @@ class TestStelle:
             tmp_path / "r", _gedanke(SATZ, ueber="3. Befund"), _gedanke(SATZ, ueber="4. Befund")
         )
         assert "(1 Schritt," in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+
+    @pytest.mark.parametrize(
+        ("vorher", "nachher", "erwartet"),
+        [
+            ("## Belegt\n\n### Näheres", "## Vermutet\n\n### Näheres",
+             "jetzt „Vermutet › Näheres“ statt „Belegt › Näheres“"),
+            ("## A\n\n### B\n\n## C", "## A\n\n### D\n\n## C", None),
+        ],
+    )  # fmt: skip
+    def test_auch_die_uebergeordnete_ueberschrift_zaehlt(self, tmp_path, vorher, nachher, erwartet):
+        w = _geschichte(tmp_path / "r", *(f"# P\n\n{k}\n\n{SATZ}\n" for k in (vorher, nachher)))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert (erwartet or "(1 Schritt,") in antwort
+
+    def test_neuer_titel_ist_ein_neuer_zusammenhang(self, tmp_path):
+        w = _geschichte(
+            tmp_path / "r", _gedanke(SATZ), _gedanke(SATZ).replace("# Gedanke", "# Verworfenes", 1)
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "Dokumentanfang fort: # Gedanke" in antwort
+        assert "Dokumentanfang neu: # Verworfenes" in antwort
+        assert "Dokumentanfang geändert 2026-02-01" in auskunft.spur(Repo(w.ort), "Resonanz")
 
     def test_zahl_in_der_ueberschrift_zaehlt(self, tmp_path):
         w = _geschichte(
@@ -1205,6 +1224,16 @@ class TestSeitdem:
         assert "seitdem etwas getan: 1" in text
         assert "> Z. 3: Wegen #7\n  seitdem: PR #7" in text and "> Z. 7: Wegen #7\n" in text
         assert "nicht abgehakt: 1 Punkte" in auskunft.seit(Repo(w.ort), "2026-02")
+
+    def test_genannter_pfad_kann_auch_durch_umzug_entstehen(self, tmp_path):
+        w = Werkstatt(tmp_path / "r")
+        w.commit("2026-01-01", "a", **{"docs/quelle.md": "# Q\n\nInhalt der Quelle.\n"})
+        w.commit("2026-02-01", "b", **{"docs/p.md": "- [ ] Lesen, sobald `docs/ziel.md` da ist\n"})
+        assert "seitdem:" not in auskunft.offen(Repo(w.ort), heute=HEUTE)
+        w.git("mv", "docs/quelle.md", "docs/ziel.md")
+        w.commit("2026-03-01", "Umzug")
+        antwort = auskunft.offen(Repo(w.ort), heute=HEUTE)
+        assert "docs/ziel.md gibt es seit 2026-03-01" in antwort
 
     def test_eingeschobener_gleicher_punkt_erbt_nicht_den_hinweis(self, tmp_path):
         w = Werkstatt(tmp_path / "r")

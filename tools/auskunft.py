@@ -874,7 +874,7 @@ def _seither(repo: Repo, pfad: str, muster: Muster, zitiert: Commit) -> list[str
     if verlauf and not any(map(traegt, verlauf[-1].zeilen)):
         angaben.append("Wortlaut heute fort")
     if hinweise := [f.commit.datum for f in spaeter if any(_hinweise_geaendert(f))]:
-        angaben.append(f"Hinweis am Dokumentanfang geändert {_tage(hinweise)}")
+        angaben.append(f"Dokumentanfang geändert {_tage(hinweise)}")
     if verborgen := [
         c.datum
         for c, a in repo.lebenslauf.get(pfad, ())
@@ -1025,20 +1025,27 @@ class Fassung:
 
     @functools.cached_property
     def unter(self) -> dict[Stueck, str]:
-        """Nächste Überschrift über jedem Absatz (nur Markdown)."""
-        ergebnis, ueberschrift = {}, ""
+        """Alle Überschriften über jedem Absatz, ohne den Titel (nur Markdown)."""
+        ergebnis: dict[Stueck, str] = {}
+        ueber: list[tuple[int, str]] = []
         for stueck in self.zeilen if self.pfad.endswith(".md") else ():
-            if stueck[0].startswith("#"):
-                ueberschrift = stueck[0].lstrip("# ")
-            else:
-                ergebnis[stueck] = ueberschrift
+            text = stueck[0].lstrip("#")
+            if not (tiefe := len(stueck[0]) - len(text)):
+                ergebnis[stueck] = " › ".join(name for _, name in ueber)
+            elif stueck != self.titel:
+                ueber = [(t, name) for t, name in ueber if t < tiefe] + [(tiefe, text.strip())]
         return ergebnis
+
+    @functools.cached_property
+    def titel(self) -> Stueck | None:
+        erste = next((s for s in self.zeilen if s[0].startswith("#")), None)
+        return erste if erste and erste[0].startswith("# ") else None
 
     def umgehaengt(self, traegt: Callable[[Stueck], bool]) -> list[tuple[str, str, str]]:
         """Gleich gebliebene Absätze mit anderer Überschrift: Wortlaut, vorher, jetzt."""
 
-        def kern(ueberschrift: str) -> list[str]:  # ohne Satzzeichen und Nummer davor
-            return list(itertools.dropwhile(str.isdigit, _worte(ueberschrift)))
+        def kern(ueber: str) -> list[list[str]]:  # ohne Satzzeichen und Nummer davor
+            return [list(itertools.dropwhile(str.isdigit, _worte(u))) for u in ueber.split(" › ")]
 
         ergebnis = []
         for s in filter(traegt, self.unter):
@@ -1196,8 +1203,7 @@ def _stellen_verlauf(repo: Repo, pfad: str) -> list[Fassung]:
 
 def _kopfhinweise(fassung: Fassung) -> list[Stueck]:
     """Hervorgehobene Hinweise (> …) direkt unter dem Titel; sie gelten dem ganzen Dokument."""
-    titelzeile = next((s[0].lstrip("# ") for s in fassung.zeilen if s[0].startswith("#")), "")
-    return [s for s, u in fassung.unter.items() if s[0].startswith("> ") and u in ("", titelzeile)]
+    return [s for s, ueber in fassung.unter.items() if s[0].startswith("> ") and not ueber]
 
 
 def _nebenwege_mit(
@@ -1233,12 +1239,15 @@ def _unvollstaendig(repo: Repo, schritte: list[tuple[Commit, Aenderung]], grenze
 
 
 def _hinweise_geaendert(fassung: Fassung) -> tuple[list[str], list[str]]:
-    """Hinweise am Dokumentanfang, die dieser Schritt wegnahm und die er brachte."""
+    """Titel und Hinweise am Dokumentanfang, die dieser Schritt wegnahm und die er brachte."""
+
+    def anfang(f: Fassung) -> set[str]:
+        return {w for w, _ in _kopfhinweise(f)} | ({f.titel[0]} if f.titel else set())
+
     if not fassung.zeilen or not any(f.zeilen for f in fassung.davor):
         return [], []  # Das ganze Dokument kam oder ging, nicht der Hinweis.
-    jetzt = {w for w, _ in _kopfhinweise(fassung)}
-    davor = [{w for w, _ in _kopfhinweise(f)} for f in fassung.davor]
-    alle = set().union(*davor)
+    jetzt = anfang(fassung)
+    alle = set().union(*map(anfang, fassung.davor))
     return sorted(alle - jetzt), sorted(jetzt - alle)
 
 
@@ -1332,7 +1341,7 @@ def stelle(
         if any(any(map(traegt, f.zeilen)) for f in fassung.davor):
             for wort, liste in zip(("fort", "neu"), _hinweise_geaendert(fassung), strict=True):
                 eintrag += [
-                    f"  Hinweis am Dokumentanfang {wort}: {_ausschnitt(h, muster)}"
+                    f"  Dokumentanfang {wort}: {_ausschnitt(h, muster)}"
                     for h in liste
                     if not traegt((h, 0))
                 ]
@@ -1509,8 +1518,13 @@ def seitdem(repo: Repo, damals: str, wortlaut: str) -> list[str]:
             if umzug[0] != pfad:
                 tag = repo.angekommen(umzug[1])
                 funde.append(f"{pfad} liegt seit {tag} unter {_ort(umzug[0])}")
-        elif pfad in repo.baum and not repo.kannte(damals, (da := repo.geburt[pfad]).sha):
-            funde.append(f"{_ort(pfad)} gibt es seit {repo.angekommen(da)}")
+        elif pfad in repo.baum:
+            da = repo.geburt[pfad]
+            if repo.kannte(damals, da.sha) and not repo._blob(damals, pfad):
+                hier = [c for c, a in repo.lebenslauf[pfad] if a.pfad == pfad]
+                da = next((c for c in hier if not repo.kannte(damals, c.sha)), da)
+            if not repo.kannte(damals, da.sha):
+                funde.append(f"{_ort(pfad)} gibt es seit {repo.angekommen(da)}")
     return funde
 
 
