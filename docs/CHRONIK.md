@@ -2,7 +2,7 @@
 
 Was wann ins Haus kam. Jeder Eintrag führt mit einem Klick zum Original.
 
-Stand: `46e10181299d50734ce5f7c8cdce47227853e495` vom 2026-12-25 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/46e10181299d50734ce5f7c8cdce47227853e495...main)
+Stand: `450405810bdc1062c268ad4c082e0aab7fef8606` vom 2026-12-26 · [was seitdem auf `main` dazukam](https://github.com/fleksible/entaENGELment-/compare/450405810bdc1062c268ad4c082e0aab7fef8606...main)
 
 - **Titel** sind die eigenen Überschriften der Dokumente, keine Zusammenfassungen.
 - **Datum** ist die erste Ablage in diesem Repo (es beginnt am 2025-09-13). Der Gedanke kann viel älter sein.
@@ -28,7 +28,7 @@ Diese Seite wird erzeugt (`make chronik`), nicht von Hand gepflegt. Wie man dem 
 - [September 2026](#september-2026): 4 Dokumente, 8 Prüfberichte
 - [Oktober 2026](#oktober-2026): 32 Dokumente, 1 Entscheidung, 45 Prüfberichte
 - [November 2026](#november-2026): 7 Dokumente, 1 Entscheidung, 18 Prüfberichte
-- [Dezember 2026](#dezember-2026): 5 Dokumente, 4 Prüfberichte
+- [Dezember 2026](#dezember-2026): 5 Dokumente, 5 Prüfberichte
 
 ## September 2025
 
@@ -981,12 +981,13 @@ Dazu Paket-Wartung: 14.
 - 25.12. · [Repo-Auskunft](../.claude/skills/repo-auskunft/SKILL.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
 - 25.12. · [Auskunft: dem Repo Fragen stellen (v0.1)](annex/AUSKUNFT_v0_1.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
 
-<details><summary>Prüfberichte (4)</summary>
+<details><summary>Prüfberichte (5)</summary>
 
 - 06.12. · [PR #480 — manual lock and export correction, 2026-12-06](audit/2026-12-06_pr480_lock_exports.md) · [#486](https://github.com/fleksible/entaENGELment-/pull/486)
 - 07.12. · [Report: Reproduzierbarer Einstieg](audit/2026-12-07_einstieg_quickstart.md) · [#485](https://github.com/fleksible/entaENGELment-/pull/485)
 - 23.12. · [Report: Gesamtprüfung Repo, Workflows und Abhängigkeiten](audit/2026-12-23_repo_review_ci_deps.md) · [#494](https://github.com/fleksible/entaENGELment-/pull/494)
 - 25.12. · [Report: Auskunft und Chronik](audit/2026-12-25_auskunft_chronik.md) · [#507](https://github.com/fleksible/entaENGELment-/pull/507)
+- 26.12. · [Report: Aussagen im Zusammenhang wiederlesen](audit/2026-12-26_aussagen_wiederlesen.md) · [#511](https://github.com/fleksible/entaENGELment-/pull/511)
 
 </details>
 
@@ -997,7 +998,7 @@ Dazu Paket-Wartung: 14.
 
 </details>
 
-<details><summary>Übernommene Änderungen (9)</summary>
+<details><summary>Übernommene Änderungen (10)</summary>
 
 - 07.12. · [#486](https://github.com/fleksible/entaENGELment-/pull/486) Audit-Fixes #481 und #484 gemeinsam übernehmen
 - 07.12. · [#485](https://github.com/fleksible/entaENGELment-/pull/485) Einstieg reproduzierbar – make nutzt .venv automatisch
@@ -1008,6 +1009,7 @@ Dazu Paket-Wartung: 14.
 - 25.12. · [#507](https://github.com/fleksible/entaENGELment-/pull/507) Chronik und Auskunft, das Repo erzählt seinen Weg im Wortlaut
 - 25.12. · [#508](https://github.com/fleksible/entaENGELment-/pull/508) Chronik nach #507 aufgefrischt
 - 25.12. · [#509](https://github.com/fleksible/entaENGELment-/pull/509) Auskunft nachgebessert, Chronik berichtigt
+- 26.12. · [#511](https://github.com/fleksible/entaENGELment-/pull/511) Aussagen im Zusammenhang wiederlesen (enthält #510)
 
 </details>
 
