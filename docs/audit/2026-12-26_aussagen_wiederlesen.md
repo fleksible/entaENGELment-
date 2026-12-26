@@ -129,25 +129,26 @@ Keine neue Datei im Werkzeug, keine achte Frage, kein Speicher, keine Abhängigk
 | Fehlende Schritte werden angesagt | dieselben 328 Geschichten | bei allen 70 steht der Hinweis; von 288 vollständigen Geschichten tragen ihn 20 vorsorglich, von den 194 ohne Zweige keine |
 | Gleiche Sätze behalten je ihr Alter | 300 Geschichten mit demselben Satz an mehreren Stellen | einzeln stehend 555 von 563 richtig; direkt nebeneinander nicht entscheidbar, oft vertauscht |
 | „So seit“ stimmt hier | jeder nur einmal vorkommende Absatz aus 117 Dokumenten dieses Repos | 9593 von 9597 gleich; 4 Zeilen im Masterindex wurden am 4. Januar gestrichen und am selben Tag zurückgeholt, die Auskunft zählt ab der Rückkehr und zeigt die Pause |
-| Tests merken Fehler | 72 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
+| Tests merken Fehler | 73 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
 | Frühere Antworten bleiben | `offen` vorher und nachher | gleich |
 
 Im echten Repo ist bisher keine inhaltliche Aussage verschwunden und wortgleich zurückgekehrt. Fünf
 Zeilen taten das am selben Tag, alle technisch. Auch das ist ein Ergebnis.
 
-Codex fand in mehreren Runden neun Lücken. Acht sind behoben:
+Codex fand in mehreren Runden zehn Lücken. Neun sind behoben:
 
 - ein entfernter Vorbehalt am Dokumentanfang blieb unbemerkt
 - ein Satz, den erst die Zusammenführung zweier Zweige fallen ließ, verschwand ohne Eintrag
 - eine beim Zusammenführen hinzugesetzte gleiche Stelle ging verloren
 - ein eingeschobener gleicher Satz übernahm das Alter des älteren
 - rückten zwei gleiche Sätze unter eine Überschrift, fehlte der Wechsel
+- änderte sich in einer Überschrift nur eine Zahl („Stufe 2“ zu „Stufe 3“), fehlte er ebenso
 - `spur` zitierte ein später ersetztes Dokument ohne Warnung
 - `spur` schwieg über eine spätere Fassung, die zu groß zum Lesen ist
 - `seit` übersah ein geändertes, entferntes und wie damals neu angelegtes Dokument
 
-Die neunte ist nicht aufgelöst, sondern wird gesagt: Kommt derselbe Satz auf zwei Zweigen an
-verschiedenen Stellen dazu, können die Tage vertauscht sein. Eine zehnte Meldung betraf eine ungenaue
+Die zehnte ist nicht aufgelöst, sondern wird gesagt: Kommt derselbe Satz auf zwei Zweigen an
+verschiedenen Stellen dazu, können die Tage vertauscht sein. Eine weitere Meldung betraf eine ungenaue
 Zusage im Vertrag und ist dort berichtigt. Beim Nachprüfen fiel außerdem auf, dass ein Datum am
 Zeilenanfang („26. Juli“) einen Satz teilte; auch das ist behoben.
 

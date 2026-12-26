@@ -592,6 +592,13 @@ class TestStelle:
         )
         assert "(1 Schritt," in auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
 
+    def test_zahl_in_der_ueberschrift_zaehlt(self, tmp_path):
+        w = _geschichte(
+            tmp_path / "r", _gedanke(SATZ, ueber="1. Stufe 2"), _gedanke(SATZ, ueber="1. Stufe 3")
+        )
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "jetzt „1. Stufe 3“ statt „1. Stufe 2“" in antwort
+
     def test_fruehere_formulierung_bleibt_neben_der_neuen_sichtbar(self, tmp_path):
         """Eine Korrektur, die eine zweite Stelle übersah: Beide stehen da, mit ihrem Tag."""
         w = _geschichte(

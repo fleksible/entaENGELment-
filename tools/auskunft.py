@@ -1037,8 +1037,8 @@ class Fassung:
     def umgehaengt(self, traegt: Callable[[Stueck], bool]) -> list[tuple[str, str, str]]:
         """Gleich gebliebene Absätze mit anderer Überschrift: Wortlaut, vorher, jetzt."""
 
-        def kern(ueberschrift: str) -> list[str]:  # Nummern und Zeichen machen keinen Unterschied
-            return [w for w in _worte(ueberschrift) if not w.isdigit()]
+        def kern(ueberschrift: str) -> list[str]:  # ohne Satzzeichen und Nummer davor
+            return list(itertools.dropwhile(str.isdigit, _worte(ueberschrift)))
 
         ergebnis = []
         for s in filter(traegt, self.unter):
