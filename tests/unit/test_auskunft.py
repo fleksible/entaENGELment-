@@ -518,8 +518,27 @@ class TestStelle:
         assert "Überschrift darüber jetzt „Verworfen“ statt „Befund“" in antwort
         spur = auskunft.spur(Repo(w.ort), "Resonanz")
         assert (
-            "Stellen geändert oder ergänzt 2026-03-01 · Hinweis am Dokumentanfang vom 2026-02-01"
+            "Stellen geändert oder ergänzt 2026-03-01 · Hinweis am Dokumentanfang geändert 2026-02-01"
             in spur
+        )
+
+    def test_entfernter_vorbehalt_bleibt_sichtbar(self, tmp_path):
+        """Fällt nur der Vorbehalt weg, ist der Satz gleich und sein Anspruch ein anderer."""
+        hinweis = "> **Grenze:** nur eine Metapher."
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ, davor=hinweis), _gedanke(SATZ))
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "so seit 2026-01-01" in antwort and "(2 Schritte" in antwort
+        assert f"Hinweis am Dokumentanfang fort: {hinweis}" in antwort
+        spur = auskunft.spur(Repo(w.ort), "Resonanz")
+        assert "  seither: Hinweis am Dokumentanfang geändert 2026-02-01\n" in spur
+
+    def test_mit_dem_dokument_verschwindet_nicht_eigens_der_hinweis(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ, davor="> Hinweis."))
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-02-01", "weg")
+        w.commit("2026-03-01", "zurück", **{"docs/g.md": _gedanke(SATZ, davor="> Hinweis.")})
+        assert "Hinweis am Dokumentanfang" not in auskunft.stelle(
+            Repo(w.ort), "docs/g.md", "Resonanz"
         )
 
     def test_hinweis_weiter_unten_gilt_nicht_dem_ganzen_dokument(self, tmp_path):
@@ -672,6 +691,20 @@ class TestStelle:
         w.dateien("2026-03-01", "später", {"docs/g.md": _gedanke("", davor="Anderes Vorwort.")})
         antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert antwort.count("fort:  ") == 1 and "· gestrichen" in antwort
+
+    def test_beim_zusammenfuehren_gestrichenes_ist_verschwunden(self, tmp_path):
+        """Nur ein Zweig kannte den Satz, die Zusammenführung ließ ihn weg: Das ist ein Schritt."""
+        w = _geschichte(tmp_path / "r", _gedanke("Mitte."))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "Zweig", {"docs/g.md": _gedanke(f"Mitte.\n\n{SATZ}")})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-02", "Linie", {"docs/g.md": _gedanke("Mitte.", davor="Vorwort.")})
+        w.git("merge", "-q", "--no-commit", "--no-ff", "zweig")
+        w.commit("2026-03-01", "vereint", **{"docs/g.md": _gedanke("Neu.", davor="Vorwort.")})
+        w.dateien("2026-04-01", "zurück", {"docs/g.md": _gedanke(SATZ, davor="Vorwort.")})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert f"fort:    {SATZ}" in antwort
+        assert f"fort war es seit 2026-03-01: {SATZ}" in antwort
 
     def test_hinweis_und_text_ohne_leerzeile_bleiben_getrennt(self):
         text = "Text\n> Hinweis,\n> zweite Zeile\nweiter\n"

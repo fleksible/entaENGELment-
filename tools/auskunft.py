@@ -817,6 +817,11 @@ def stand(repo: Repo, heute: date | None = None) -> str:
     )
 
 
+def _tage(daten: list[str]) -> str:
+    tage = list(dict.fromkeys(daten))
+    return ", ".join(tage) if len(tage) <= 3 else f"{tage[0]} bis {tage[-1]}, {len(tage)} Tage"
+
+
 def _seither(repo: Repo, pfad: str, muster: Muster) -> list[str]:
     """Ob sich die Absätze mit dem Begriff, oder die Hinweise über ihnen, seit der Ablage änderten."""
     verlauf = _stellen_verlauf(repo, pfad)
@@ -830,16 +835,11 @@ def _seither(repo: Repo, pfad: str, muster: Muster) -> list[str]:
         for f in verlauf[erste + 1 :]
         if any(map(traegt, f.dazu + f.weg)) or f.umgehaengt(traegt)
     ]:
-        tage = list(dict.fromkeys(tage))
-        mitte = ", ".join(tage) if len(tage) <= 3 else f"{tage[0]} bis {tage[-1]}, {len(tage)} Tage"
-        angaben.append(f"Stellen geändert oder ergänzt {mitte}")
+        angaben.append(f"Stellen geändert oder ergänzt {_tage(tage)}")
     if not any(map(traegt, verlauf[-1].zeilen)):
         angaben.append("Wortlaut heute fort")
-    anfang = repo.stelle(verlauf[erste].commit.sha)
-    neue = [verlauf[-1].seit[s] for s in _kopfhinweise(verlauf[-1])]
-    if neue := [c for c in neue if repo.stelle(c.sha) > anfang]:
-        juengster = max(neue, key=lambda c: repo.stelle(c.sha))
-        angaben.append(f"Hinweis am Dokumentanfang vom {juengster.datum}")
+    if hinweise := [f.commit.datum for f in verlauf[erste + 1 :] if any(_hinweise_geaendert(f))]:
+        angaben.append(f"Hinweis am Dokumentanfang geändert {_tage(hinweise)}")
     return [f"  seither: {' · '.join(angaben)}"] if angaben else []
 
 
@@ -1056,7 +1056,8 @@ def _verlauf(
         weg = [
             s
             for s in dict.fromkeys(s for f in direkt for s in f.zeilen)
-            if s not in zeilen and all(s in f.zeilen for f in direkt)
+            # Hat ein anderer Vorgänger es schon verloren, steht das Verschwinden bereits dort.
+            if s not in zeilen and not any(s in fehlt[f.commit.sha] for f in direkt)
         ]
         seit = {
             s: min(
@@ -1112,6 +1113,16 @@ def _kopfhinweise(fassung: Fassung) -> list[Stueck]:
     """Hervorgehobene Hinweise (> …) direkt unter dem Titel; sie gelten dem ganzen Dokument."""
     titelzeile = next((s[0].lstrip("# ") for s in fassung.zeilen if s[0].startswith("#")), "")
     return [s for s, u in fassung.unter.items() if s[0].startswith("> ") and u in ("", titelzeile)]
+
+
+def _hinweise_geaendert(fassung: Fassung) -> tuple[list[str], list[str]]:
+    """Hinweise am Dokumentanfang, die dieser Schritt wegnahm und die er brachte."""
+    if not fassung.zeilen or not any(f.zeilen for f in fassung.davor):
+        return [], []  # Das ganze Dokument kam oder ging, nicht der Hinweis.
+    jetzt = {w for w, _ in _kopfhinweise(fassung)}
+    davor = [{w for w, _ in _kopfhinweise(f)} for f in fassung.davor]
+    alle = set().union(*davor)
+    return sorted(alle - jetzt), sorted(jetzt - alle)
 
 
 def _paare(weg: list[Stueck], dazu: list[Stueck]) -> list[tuple[Stueck, Stueck]]:
@@ -1201,6 +1212,13 @@ def stelle(
                 f"  gleicher Wortlaut, Überschrift darüber jetzt „{jetzt}“ statt „{vorher}“: "
                 f"{_ausschnitt(gleich, muster)}"
             )
+        if any(any(map(traegt, f.zeilen)) for f in fassung.davor):
+            for wort, liste in zip(("fort", "neu"), _hinweise_geaendert(fassung), strict=True):
+                eintrag += [
+                    f"  Hinweis am Dokumentanfang {wort}: {_ausschnitt(h, muster)}"
+                    for h in liste
+                    if not traegt((h, 0))
+                ]
         if eintrag:
             kopf = f"- {_herkunft_kurz(repo, fassung.commit)} · {fassung.commit.betreff}"
             verweis = repo.link(fassung.pfad, sha=fassung.commit.sha)

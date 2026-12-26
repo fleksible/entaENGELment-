@@ -122,14 +122,17 @@ Keine neue Datei im Werkzeug, keine achte Frage, kein Speicher, keine Abhängigk
 
 | Behauptung | Gegenprobe | Ergebnis |
 |---|---|---|
-| Kein Schritt fehlt | 200 zufällige Geschichten ohne Zweige, Neuberechnung aus jedem Commit | 760 von 760 Schritten gleich, darunter 332 Rückkehren |
-| Auch mit Zweigen | 200 zufällige Geschichten mit Zweigen | 1071 von 1094 Schritten gleich; 23 fehlen, wo zwei Zweige zum selben Text kamen; 8 stehen zu viel |
+| Kein Schritt fehlt | 200 zufällige Geschichten ohne Zweige, Neuberechnung aus jedem Commit | 1273 von 1273 Schritten gleich, darunter 332 Rückkehren |
+| Auch mit Zweigen | 200 zufällige Geschichten mit Zweigen | 1654 von 1696 Schritten gleich; 42 fehlen, alle dort, wo zwei Zweige zum selben Text kamen |
 | „So seit“ stimmt hier | jeder Absatz aus 116 Dokumenten dieses Repos | 10508 von 10512 gleich; 4 im Masterindex zu spät datiert, gleiche Ursache |
-| Tests merken Fehler | 47 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
+| Tests merken Fehler | 50 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
 | Frühere Antworten bleiben | `offen` vorher und nachher | gleich |
 
 Im echten Repo ist bisher keine inhaltliche Aussage verschwunden und wortgleich zurückgekehrt. Fünf
 Zeilen taten das am selben Tag, alle technisch. Auch das ist ein Ergebnis.
+
+Codex fand zwei weitere Lücken, die behoben sind: Ein entfernter Vorbehalt am Dokumentanfang blieb
+unbemerkt, ebenso ein Satz, den erst die Zusammenführung zweier Zweige fallen ließ.
 
 ## Nicht getan
 

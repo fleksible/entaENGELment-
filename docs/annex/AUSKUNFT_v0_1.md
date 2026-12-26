@@ -65,7 +65,7 @@ deshalb beides: wo der Wortlaut heute steht und den Weg dorthin.
 - **Hinweise am Anfang des Dokuments:** hervorgehobene Zeilen (`> …`) unter dem Titel, mit Tag. Sie
   können den Anspruch eines Satzes ändern, ohne den Satz zu berühren.
 - **Weg hierher:** vorher und nachher, neu, fort, „wortgleich wieder da, fort war es seit …“,
-  andere Überschrift, Umzug des Dokuments.
+  andere Überschrift, Hinweis am Anfang neu oder fort, Umzug des Dokuments.
 
 [ANNEX] `spur` zitiert weiterhin die erste Ablage und sagt mit „seither“ dazu, ob sich die Stellen
 oder die Hinweise über ihnen danach verändert haben. Fehlt „seither“, blieb beides, wie es war.
@@ -122,8 +122,8 @@ zustandslose Fassung 2026-07-28.
   „fort“ und „neu“ getrennt da, auch wenn das eine das andere ersetzt hat.
 - **Der Weg einer Stelle endet am Dokument.** Wandert ein Gedanke in eine andere Datei oder steht der
   Einwand anderswo, zeigt das nur `spur`. Ein Einwand in anderen Worten bleibt auch dort unsichtbar.
-- **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Ein Tag kann dann zu
-  spät liegen.
+- **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Schritte des anderen
+  fehlen, und ein Tag kann zu spät liegen.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,
   bleibt die Angabe leer.
 
