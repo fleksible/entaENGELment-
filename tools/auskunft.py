@@ -875,6 +875,12 @@ def _seither(repo: Repo, pfad: str, muster: Muster, zitiert: Commit) -> list[str
         angaben.append("Wortlaut heute fort")
     if hinweise := [f.commit.datum for f in spaeter if any(_hinweise_geaendert(f))]:
         angaben.append(f"Hinweis am Dokumentanfang geändert {_tage(hinweise)}")
+    if verborgen := [
+        c.datum
+        for c, a in repo.lebenslauf.get(pfad, ())
+        if a.blob not in repo.inhalte and not repo.kannte(zitiert.sha, c.sha)
+    ]:
+        angaben.append(f"Fassung nicht lesbar {_tage(verborgen)}")
     if daneben := _nebenwege_mit(repo, pfad, muster):
         wann = _tage([c.datum for c, _ in daneben])
         angaben.append(f"Weg kann unvollständig sein, weitere Schritte auf anderen Zweigen {wann}")
@@ -1097,7 +1103,7 @@ def _zugeordnet(
                     kennung[nummer] = treffer
                     del bekannt[treffer]
         if rest := [n for n in offen if n not in kennung]:
-            alte = sorted(s for s in frueher if s[0] == wortlaut)
+            alte = sorted(s for s in frueher if s[0] == wortlaut and s[1] not in vergeben)
             ab = max([-1, *vergeben, *(n for _, n in alte)]) + 1
             weitere = itertools.chain(alte, ((wortlaut, n) for n in itertools.count(ab)))
             kennung |= zip(rest, weitere, strict=False)
@@ -1632,6 +1638,11 @@ def vergleiche(repo: Repo, sha: str) -> Vergleich:
                 not repo.kannte(sha, c.sha)
                 and (a.blob != frueher[p] or a.pfad != p or c.sha in _pausen(repo, p))
                 for c, a in repo.lebenslauf[p]
+            )
+            or (
+                # Entfernt und mit dem Text von damals neu angelegt: heute ein neues Dokument.
+                not repo.kannte(sha, repo.geburt[p].sha)
+                and any(a.art == "D" and not repo.kannte(sha, c.sha) for c, a in repo._beruehrt[p])
             )
         ],
         verlegt=verlegt,

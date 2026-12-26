@@ -497,6 +497,33 @@ class TestStelle:
             w.commit("2026-03-01", "zurück")
         assert "wieder wie damals: 1\n" in auskunft.seit(Repo(w.ort), "2026-01-15")
 
+    def test_geaendert_entfernt_und_wie_damals_neu_angelegt(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), _gedanke("Etwas ganz anderes.\n" * 9))
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-03-01", "weg")
+        w.commit("2026-04-01", "neu", **{"docs/g.md": _gedanke(SATZ)})
+        r = Repo(w.ort)
+        assert "wieder wie damals: 1\n" in auskunft.seit(r, "2026-02")
+        assert "wieder wie damals" not in auskunft.seit(r, "2026-05")
+
+    def test_verworfene_loeschung_auf_einem_zweig_ist_keine_unterbrechung(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("switch", "-q", "-c", "zweig")
+        w.git("rm", "-q", "docs/g.md")
+        w.commit("2026-02-01", "weg")
+        w.git("switch", "-q", "main")
+        w.commit("2026-02-02", "Linie", **{"a.md": "# A\n"})
+        w.git("merge", "-q", "--no-ff", "-s", "ours", "-m", "behalten", "zweig")
+        assert "Dazwischen anders" not in auskunft.seit(Repo(w.ort), "2026-01-15")
+
+    def test_spur_sagt_wenn_eine_spaetere_fassung_nicht_lesbar_ist(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(auskunft.corpus_search, "MAX_BYTES", 2000)
+        gross = _gedanke("Zurückgenommen. " * 200)
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ), gross, _gedanke(SATZ))
+        spur = auskunft.spur(Repo(w.ort), "Resonanz")
+        assert "seither: Fassung nicht lesbar 2026-02-01\n" in spur
+        assert "Zurückgenommen" not in spur
+
     def test_auskunft_urteilt_nicht_ueber_die_aenderung(self, wege):
         text = auskunft.stelle(wege[1], "docs/g.md", "Resonanz").lower()
         for urteil in ("widerlegt", "veraltet", "ungültig", "korrigiert", "überholt"):
@@ -595,6 +622,21 @@ class TestStelle:
         assert "unter „Alt“ · so seit 2026-01-01" in mitte
         ende = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
         assert "unter „Neu“ · so seit 2026-02-01" in ende
+
+    def test_zweite_gleiche_stelle_beim_zusammenfuehren_geht_nicht_verloren(self, tmp_path):
+        """Ein Zweig strich den Satz, einer behielt ihn, die Zusammenführung setzt einen zweiten."""
+        oben, unten = "# P\n\n## Neu\n\n", "\n\n## Alt\n\n"
+        w = _geschichte(tmp_path / "r", f"{oben}Leer.{unten}{SATZ}\n")
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "gestrichen", {"docs/g.md": f"{oben}Leer.{unten}Weg.\n"})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-02", "Linie", {"docs/g.md": f"{oben}Voll.{unten}{SATZ}\n"})
+        w.git("merge", "-q", "--no-commit", "--no-ff", "-s", "ours", "zweig")
+        w.commit("2026-03-01", "vereint", **{"docs/g.md": f"{oben}{SATZ}{unten}{SATZ}\n"})
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "## Heute (2 Stellen)" in antwort
+        assert "unter „Neu“ · so seit 2026-03-01" in antwort
+        assert "unter „Alt“ · so seit 2026-01-01" in antwort
 
     def test_ohne_gegenstueck_wird_keines_erfunden(self, tmp_path):
         anderes = "Resonanz heißt hier: Der Saal klingt nach."

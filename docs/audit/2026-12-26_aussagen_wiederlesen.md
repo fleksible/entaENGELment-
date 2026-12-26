@@ -129,16 +129,18 @@ Keine neue Datei im Werkzeug, keine achte Frage, kein Speicher, keine Abhängigk
 | Fehlende Schritte werden angesagt | dieselben 328 Geschichten | bei allen 70 steht der Hinweis; von 288 vollständigen Geschichten tragen ihn 20 vorsorglich, von den 194 ohne Zweige keine |
 | Gleiche Sätze behalten je ihr Alter | 300 Geschichten mit demselben Satz an mehreren Stellen | einzeln stehend 555 von 563 richtig; direkt nebeneinander nicht entscheidbar, oft vertauscht |
 | „So seit“ stimmt hier | jeder nur einmal vorkommende Absatz aus 117 Dokumenten dieses Repos | 9585 von 9589 gleich; 4 Zeilen im Masterindex wurden am 4. Januar gestrichen und am selben Tag zurückgeholt, die Auskunft zählt ab der Rückkehr und zeigt die Pause |
-| Tests merken Fehler | 66 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
+| Tests merken Fehler | 70 neue und 80 frühere absichtliche Fehler | alle bemerkt; 7 der neuen erst nach zusätzlichen Tests |
 | Frühere Antworten bleiben | `offen` vorher und nachher | gleich |
 
 Im echten Repo ist bisher keine inhaltliche Aussage verschwunden und wortgleich zurückgekehrt. Fünf
 Zeilen taten das am selben Tag, alle technisch. Auch das ist ein Ergebnis.
 
-Codex fand vier weitere Lücken, die behoben sind: Ein entfernter Vorbehalt am Dokumentanfang blieb
+Codex fand sieben weitere Lücken, die behoben sind. In den ersten Runden: Ein entfernter Vorbehalt am Dokumentanfang blieb
 unbemerkt, ebenso ein Satz, den erst die Zusammenführung zweier Zweige fallen ließ; `spur` zitierte
 ein später ersetztes Dokument ohne Warnung; und ein eingeschobener gleicher Satz übernahm das Alter
-des älteren. Beim Nachprüfen fiel auf, dass ein Datum am Zeilenanfang („26. Juli“) einen Satz teilte;
+des älteren. In der letzten: Eine beim Zusammenführen hinzugesetzte gleiche Stelle ging verloren;
+`seit` übersah ein geändertes, entferntes und wie damals neu angelegtes Dokument; `spur` schwieg über
+eine spätere Fassung, die zu groß zum Lesen ist. Beim Nachprüfen fiel auf, dass ein Datum am Zeilenanfang („26. Juli“) einen Satz teilte;
 auch das ist behoben.
 
 ### Zusammenlaufende Zweige
