@@ -126,7 +126,9 @@ zustandslose Fassung 2026-07-28.
 - **Steht derselbe Satz mehrmals im Dokument,** ordnet die Umgebung zu, welcher seit wann dasteht.
   Direkt nebeneinander ist das nicht zu entscheiden, und die Tage können vertauscht sein.
 - **Kamen zwei Zweige zum selben Text,** zeigt die Auskunft den Weg des einen. Schritte des anderen
-  fehlen, und ein Tag kann zu spät liegen.
+  fehlen, und ein Tag kann zu spät liegen. `herkunft` sagt dann „Dieser Weg kann unvollständig sein“
+  und nennt die ausgelassenen Schritte; `spur` weist unter „seither“ darauf hin. Bei `--stelle` steht
+  der Hinweis nur, wenn der Wortlaut dort vorkam. Zusammengesetzt werden die Wege nicht.
 - **PR-Nummern** stammen aus den Commit-Texten. Wurde ein PR ohne Nummer im Text übernommen,
   bleibt die Angabe leer.
 

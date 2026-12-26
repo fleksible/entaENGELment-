@@ -483,6 +483,33 @@ class Repo:
         return staende[self.sha][0]
 
     @functools.cached_property
+    def _beruehrt(self) -> dict[str, list[tuple[Commit, Aenderung]]]:
+        """Pfad -> alle Änderungen dort, auf jedem Zweig."""
+        ergebnis = collections.defaultdict(list)
+        for commit in self.commits:
+            for a in commit.aenderungen:
+                for pfad in {a.pfad, a.alt or a.pfad}:
+                    ergebnis[pfad].append((commit, a))
+        return ergebnis
+
+    def nebenwege(self, pfad: str) -> list[tuple[Commit, Aenderung]]:
+        """Schritte am selben Dokument, die der Lebenslauf auslässt, weil ein anderer Zweig zählte.
+
+        Kamen zwei Zweige zum selben Text, folgt der Lebenslauf nur einem.
+        """
+        lauf = sorted(self.lebenslauf.get(pfad, ()), key=lambda s: self.stelle(s[0].sha))
+        gezeigt = {c.sha for c, _ in lauf} | {c.sha for c, _ in _pausen(self, pfad).values()}
+        fehlend = {}
+        for ort in {a.pfad for _, a in lauf}:
+            for commit, a in self._beruehrt[ort]:
+                if commit.sha in gezeigt or self.kannte(self.geburt[pfad].sha, commit.sha):
+                    continue
+                damals = [b.pfad for c, b in lauf if self.kannte(commit.sha, c.sha)]
+                if ort == (damals[-1] if damals else lauf[0][1].pfad):
+                    fehlend[commit.sha] = (commit, a)
+        return sorted(fehlend.values(), key=lambda s: self.stelle(s[0].sha))
+
+    @functools.cached_property
     def geburt(self) -> dict[str, Commit]:
         """Pfad -> Commit, der das heutige Dokument (auch unter altem Namen) zuerst brachte."""
         return {pfad: schritte[0][0] for pfad, schritte in self.lebenslauf.items()}
@@ -838,19 +865,19 @@ def _seither(repo: Repo, pfad: str, muster: Muster, zitiert: Commit) -> list[str
     verlauf = _stellen_verlauf(repo, pfad)
     traegt = functools.cache(lambda s: bool(muster.in_suchform(corpus_search.norm(s[0]))))
     erste = next((i for i, f in enumerate(verlauf) if any(map(traegt, f.zeilen))), None)
-    if erste is None:
-        return []
+    spaeter = verlauf[erste + 1 :] if erste is not None else []
     angaben = []
     if tage := [
-        f.commit.datum
-        for f in verlauf[erste + 1 :]
-        if any(map(traegt, f.dazu + f.weg)) or f.umgehaengt(traegt)
+        f.commit.datum for f in spaeter if any(map(traegt, f.dazu + f.weg)) or f.umgehaengt(traegt)
     ]:
         angaben.append(f"Stellen geändert oder ergänzt {_tage(tage)}")
-    if not any(map(traegt, verlauf[-1].zeilen)):
+    if verlauf and not any(map(traegt, verlauf[-1].zeilen)):
         angaben.append("Wortlaut heute fort")
-    if hinweise := [f.commit.datum for f in verlauf[erste + 1 :] if any(_hinweise_geaendert(f))]:
+    if hinweise := [f.commit.datum for f in spaeter if any(_hinweise_geaendert(f))]:
         angaben.append(f"Hinweis am Dokumentanfang geändert {_tage(hinweise)}")
+    if daneben := _nebenwege_mit(repo, pfad, muster):
+        wann = _tage([c.datum for c, _ in daneben])
+        angaben.append(f"Weg kann unvollständig sein, weitere Schritte auf anderen Zweigen {wann}")
     return [f"  seither: {' · '.join(angaben)}"] if angaben else []
 
 
@@ -1171,6 +1198,38 @@ def _kopfhinweise(fassung: Fassung) -> list[Stueck]:
     return [s for s, u in fassung.unter.items() if s[0].startswith("> ") and u in ("", titelzeile)]
 
 
+def _nebenwege_mit(
+    repo: Repo, pfad: str, muster: Muster | None = None
+) -> list[tuple[Commit, Aenderung]]:
+    """Ausgelassene Schritte; mit Muster nur die, vor oder nach denen der Wortlaut dastand."""
+
+    def beteiligt(commit: Commit, a: Aenderung) -> bool:
+        texte = [repo.inhalte.get(a.blob)]
+        texte += [repo.text_damals(sha, a.alt or a.pfad) for sha in commit.eltern]
+        # Ohne Zeilenumbrüche, wie in den Absätzen selbst.
+        return muster is None or any(
+            muster.in_suchform(corpus_search.norm(" ".join((t or "").split()))) for t in texte
+        )
+
+    return [s for s in repo.nebenwege(pfad) if beteiligt(*s)]
+
+
+def _unvollstaendig(repo: Repo, schritte: list[tuple[Commit, Aenderung]], grenze: int) -> list[str]:
+    """Sagt es dort, wo der Weg steht, wenn er Schritte auslässt, und nennt sie."""
+    if not schritte:
+        return []
+    return [
+        "",
+        "## Dieser Weg kann unvollständig sein",
+        "An diesem Dokument wurde auch auf Zweigen gearbeitet, deren Schritte hier fehlen. Derselbe "
+        "Wortlaut kann auf mehr als einem Weg entstanden sein, und ein „seit“ kann zu spät liegen. "
+        "Nicht gezeigt:",
+        *_gekuerzt(
+            [f"- {_herkunft_kurz(repo, c)} · {c.betreff}" for c, _ in schritte], grenze, "Schritte"
+        ),
+    ]
+
+
 def _hinweise_geaendert(fassung: Fassung) -> tuple[list[str], list[str]]:
     """Hinweise am Dokumentanfang, die dieser Schritt wegnahm und die er brachte."""
     if not fassung.zeilen or not any(f.zeilen for f in fassung.davor):
@@ -1296,8 +1355,12 @@ def stelle(
             f"Unter diesem Pfad lag bis {ersetzt[-1].datum} schon ein Dokument mit anderem "
             "Inhalt; seine Fassungen fehlen hier."
         )
+    luecken = _unvollstaendig(repo, _nebenwege_mit(repo, pfad, muster), grenze)
     if not schritte:
-        zeilen += ["", "Dieser Wortlaut stand hier in keiner sichtbaren Fassung."]
+        satz = (
+            "in keiner der hier gezeigten Fassungen" if luecken else "in keiner sichtbaren Fassung"
+        )
+        zeilen += ["", f"Dieser Wortlaut stand hier {satz}.", *luecken]
         return "\n".join(zeilen + _fuss(repo, *grenzen))
 
     stellen = [s for s in heute.zeilen if traegt(s)]
@@ -1325,7 +1388,7 @@ def stelle(
             zeilen.append(f"  {_ausschnitt(s[0], muster)}")
 
     anzahl = "1 Schritt" if len(schritte) == 1 else f"{len(schritte)} Schritte"
-    zeilen += ["", f"## Weg hierher ({anzahl}, älteste zuerst)"]
+    zeilen += [*luecken, "", f"## Weg hierher ({anzahl}, älteste zuerst)"]
     if len(schritte) > grenze:
         fehlen = len(schritte) - grenze
         luecke = [f"- … {fehlen} Schritte ausgelassen; mehr mit größerer Grenze."]
@@ -1368,6 +1431,8 @@ def herkunft(repo: Repo, pfad: str, grenze: int = 15) -> str:
         if commit.sha in pausen:
             wort = f"wieder da, hatte seit {pausen[commit.sha][0].datum} gefehlt"
         zeilen.append(f"- {_herkunft_kurz(repo, commit)} · {wort} · {commit.betreff}")
+
+    zeilen += _unvollstaendig(repo, _nebenwege_mit(repo, pfad), grenze)
 
     nennt = sorted(repo.klicks.get(pfad, set()))
     if text:

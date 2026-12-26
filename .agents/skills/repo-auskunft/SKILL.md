@@ -39,6 +39,8 @@ python3 tools/auskunft.py lesen <pfad> [--ab N --bis M]
 - Bei einer Aussage mit Geschichte beides zeigen: was heute dasteht und wie es dahin kam. Nicht
   vorgeben, was die frühere Fassung heute bedeutet. Stehen alte und neue Formulierung noch
   nebeneinander, das sagen und nicht still angleichen.
+- Steht „Dieser Weg kann unvollständig sein“ da, das mitsagen und die ausgelassenen Schritte nennen.
+  Die Wege nicht selbst zu einer Geschichte zusammensetzen.
 - Findet sich keine Verbindung, ist das die Antwort. Keine herbeideuten.
 - „Zuerst hier abgelegt“ nicht zu „zuerst gedacht“ machen; das Repo beginnt im September 2025.
 - Trägt ein Wort mehrere Bedeutungen, das benennen und die Stellen nebeneinander zeigen. Den

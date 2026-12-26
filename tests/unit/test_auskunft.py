@@ -755,6 +755,85 @@ class TestStelle:
         assert f"fort:    {SATZ}" in antwort
         assert f"fort war es seit 2026-03-01: {SATZ}" in antwort
 
+    @pytest.fixture
+    def zusammengelaufen(self, tmp_path) -> Werkstatt:
+        """Zwei Zweige kommen auf eigenen Wegen zum selben Text; Git behält davon nur das Ergebnis."""
+        w = _geschichte(tmp_path / "r", _gedanke("Anfang."))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "Weg A: enger", {"docs/g.md": _gedanke(ENGER)})
+        w.dateien("2026-02-02", "Weg A: Ziel", {"docs/g.md": _gedanke(SATZ)})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-03", "Weg B: direkt", {"docs/g.md": _gedanke(SATZ)})
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        return w
+
+    def test_mehrere_wege_zum_selben_wortlaut_werden_nicht_verschwiegen(self, zusammengelaufen):
+        r = Repo(zusammengelaufen.ort)
+        for antwort in (
+            auskunft.stelle(r, "docs/g.md", "Resonanz"),
+            auskunft.herkunft(r, "docs/g.md"),
+        ):
+            assert "## Dieser Weg kann unvollständig sein" in antwort
+            # Was nicht im Weg steht, wird genannt; kein Schritt fehlt in beiden.
+            for schritt in ("Weg A: enger", "Weg A: Ziel", "Weg B: direkt"):
+                assert antwort.count(schritt) == 1
+        assert "seither: Weg kann unvollständig sein" in auskunft.spur(r, "Resonanz")
+
+    def test_ohne_zusammenlaufende_wege_kein_vorbehalt(self, wege, zusammengelaufen):
+        """Gegenprobe: gleicher Endtext, ein einziger Weg. Und ein gewöhnlich übernommener Zweig."""
+        w = zusammengelaufen
+        w.git("switch", "-q", "-c", "gewoehnlich")
+        w.dateien("2026-03-01", "neu", {"docs/n.md": _gedanke(ENGER)})
+        w.dateien("2026-03-02", "weiter", {"docs/n.md": _gedanke(SATZ)})
+        w.git("switch", "-q", "main")
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #10 from x/y", "gewoehnlich")
+        for r, pfad in ((wege[0], "docs/g.md"), (wege[1], "docs/g.md"), (Repo(w.ort), "docs/n.md")):
+            assert "unvollständig" not in auskunft.stelle(r, pfad, "Resonanz")
+            assert "unvollständig" not in auskunft.herkunft(r, pfad)
+        assert "unvollständig" not in auskunft.spur(wege[1], "Resonanz")
+
+    def test_nur_auf_dem_ausgelassenen_weg_gesagtes(self, zusammengelaufen):
+        antwort = auskunft.stelle(Repo(zusammengelaufen.ort), "docs/g.md", "bleibt ungeprüft")
+        gezeigt, ausgelassen = antwort.split("Nicht gezeigt:")
+        assert "in keiner der hier gezeigten Fassungen" in gezeigt
+        assert "Weg A: enger" not in gezeigt and "Weg A: enger" in ausgelassen
+
+    def test_vorbehalt_auch_wenn_die_aussage_dort_umbrochen_war(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke("Anfang."))
+        w.git("switch", "-q", "-c", "zweig")
+        umbrochen = SATZ.replace("Das ist Resonanz", "Das\nist\nResonanz")
+        w.dateien("2026-02-01", "Weg A", {"docs/g.md": _gedanke(umbrochen)})
+        w.dateien("2026-02-02", "Weg A: Ziel", {"docs/g.md": _gedanke("Ziel.")})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-03", "Weg B", {"docs/g.md": _gedanke("Ziel.")})
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Das ist Resonanz")
+        assert "kann unvollständig sein" in antwort
+
+    def test_vorbehalt_auch_wenn_der_andere_weg_die_aussage_nur_strich(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("switch", "-q", "-c", "zweig")
+        w.dateien("2026-02-01", "Weg A streicht", {"docs/g.md": _gedanke("Ziel.")})
+        w.git("switch", "-q", "main")
+        w.dateien("2026-02-02", "Weg B streicht", {"docs/g.md": _gedanke("Ziel.")})
+        w.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from x/zweig", "zweig")
+        antwort = auskunft.stelle(Repo(w.ort), "docs/g.md", "Resonanz")
+        assert "Weg A streicht" in antwort and "Weg B streicht" in antwort
+        assert "kann unvollständig sein" in antwort
+
+    def test_neues_dokument_am_alten_pfad_ist_kein_anderer_weg(self, tmp_path):
+        w = _geschichte(tmp_path / "r", _gedanke(SATZ))
+        w.git("mv", "docs/g.md", "docs/h.md")
+        w.commit("2026-02-01", "Umzug")
+        w.commit("2026-03-01", "anderes", **{"docs/g.md": "# Anderes\n\nResonanz im Saal.\n"})
+        for pfad in ("docs/g.md", "docs/h.md"):
+            assert "unvollständig" not in auskunft.herkunft(Repo(w.ort), pfad)
+
+    def test_vorbehalt_nur_wo_die_aussage_beteiligt_war(self, zusammengelaufen):
+        r = Repo(zusammengelaufen.ort)
+        assert "unvollständig" not in auskunft.stelle(r, "docs/g.md", "Ein Schluss, nie gesagt")
+        assert "unvollständig" in auskunft.herkunft(r, "docs/g.md")
+
     def test_hinweis_und_text_ohne_leerzeile_bleiben_getrennt(self):
         text = "Text\n> Hinweis,\n> zweite Zeile\nweiter\n"
         stuecke = [z for _, z in auskunft.absaetze(text)]
