@@ -17,13 +17,18 @@ them while pnpm is the active package manager.
 
 ## uv.lock (archived 2026-07-06)
 
-- `uv.lock` — was `/uv.lock`
+- `uv.lock.archived` — was `/uv.lock` (kept here as `uv.lock` until 2026-12-30)
 
 **Reason:** The Python domain builds via **setuptools + pip** (`pyproject.toml`,
 `requirements*.txt`); no CI/build step references `uv`. The committed `uv.lock`
 (~390 KB) was a stale, unused second lockfile that could silently drift from the
 active dependency set. Archived for provenance; restore only if the project
 formally adopts `uv`.
+
+**Update 2026-12-30:** GitHub read the file as an active manifest and raised four
+Dependabot alerts for packages nobody installs from it (#86, #87, #210, #324 in the
+alert list). The suffix `.archived` stops that. The project adopted `uv` in #373 with
+its own `/uv.lock`; do not restore this old copy over it.
 
 ## Fractalsense build artifacts (archived 2026-07-06)
 
@@ -47,6 +52,9 @@ no-build deploy of the minified bundles is reintroduced.
 Implementierungen in `main` überholt. Vor dem Entfernen werden sie als Tags `archive/<branch>`
 gesichert (siehe `OUT/branch_cleanup_2026-10-07.md`), damit sie jederzeit wiederherstellbar sind.
 
+**Nachtrag 2026-12-30:** Dazu kam es nicht (fehlende Rechte). Ersetzt durch
+`branches_2026-12-30/`, siehe unten.
+
 ## Python-Exporte (archived 2026-12-23)
 
 - `requirements.txt.archived` — war `/requirements.txt`
@@ -59,3 +67,13 @@ Sie hielten Dependabots Python-PRs rot, bis sie jemand von Hand neu erzeugte (#4
 Einzige Quelle ist `uv.lock`. Die Endung `.archived` verhindert, dass GitHub sie als
 aktive Manifeste liest. Bei Bedarf entsteht ein frischer Export mit
 `uv export --locked --no-emit-project` (Gruppen über `--group`).
+
+## Branch-Archiv (archived 2026-12-30)
+
+- `branches_2026-12-30/MANIFEST.md` — 20 erledigte Remote-Branches mit letztem Commit-SHA,
+  Grund und Weg zurück
+- `branches_2026-12-30/claude_ui-lint-flat-config_47069a8.patch` — der einzige letzte Commit,
+  den weder `main` noch ein PR festhält
+
+**Reason:** Branch-Hygiene. Enthält die 16 Branches vom 2026-10-07 und vier neue. Tags sind
+nicht nötig, weil GitHub den Kopf jedes PRs auch ohne Branch behält.

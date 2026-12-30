@@ -1,0 +1,72 @@
+From 47069a86505009b9aa81f62d460e5a41ecc94288 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 16 Jun 2026 01:30:28 +0000
+Subject: [PATCH] fix(ui): align tsconfig with Next 16 build defaults
+
+FOKUS: UI lint workflow restoration
+
+Carry over the tsconfig delta from #214 so #222 fully supersedes it:
+- jsx: preserve -> react-jsx (mandated by Next; applied automatically at build)
+- target: ES2017
+- include .next/dev/types/**/*.ts (Next 16 dev types)
+
+Verified: `npm run lint` clean, `npm run build` succeeds.
+
+https://claude.ai/code/session_01H3EERUiT8NbFwiv6NpHTCZ
+---
+ ui-app/tsconfig.json | 29 ++++++++++++++++++++++-------
+ 1 file changed, 22 insertions(+), 7 deletions(-)
+
+diff --git a/ui-app/tsconfig.json b/ui-app/tsconfig.json
+index e7ff90f..88d62be 100644
+--- a/ui-app/tsconfig.json
++++ b/ui-app/tsconfig.json
+@@ -1,16 +1,20 @@
+ {
+   "compilerOptions": {
+-    "lib": ["dom", "dom.iterable", "esnext"],
++    "target": "ES2017",
++    "lib": [
++      "dom",
++      "dom.iterable",
++      "esnext"
++    ],
+     "allowJs": true,
+     "skipLibCheck": true,
+     "strict": true,
+     "noEmit": true,
+-    "esModuleInterop": true,
+     "module": "esnext",
+     "moduleResolution": "bundler",
+     "resolveJsonModule": true,
+     "isolatedModules": true,
+-    "jsx": "preserve",
++    "jsx": "react-jsx",
+     "incremental": true,
+     "plugins": [
+       {
+@@ -18,9 +22,20 @@
+       }
+     ],
+     "paths": {
+-      "@/*": ["./*"]
+-    }
++      "@/*": [
++        "./*"
++      ]
++    },
++    "esModuleInterop": true
+   },
+-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+-  "exclude": ["node_modules"]
++  "include": [
++    "next-env.d.ts",
++    "**/*.ts",
++    "**/*.tsx",
++    ".next/types/**/*.ts",
++    ".next/dev/types/**/*.ts"
++  ],
++  "exclude": [
++    "node_modules"
++  ]
+ }
