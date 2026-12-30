@@ -26,9 +26,9 @@ active dependency set. Archived for provenance; restore only if the project
 formally adopts `uv`.
 
 **Update 2026-12-30:** GitHub read the file as an active manifest and raised four
-Dependabot alerts for packages nobody installs from it (#86, #87, #210, #324 in the
-alert list). The suffix `.archived` stops that. The project adopted `uv` in #373 with
-its own `/uv.lock`; do not restore this old copy over it.
+Dependabot alerts for packages nobody installs from it (alerts 86, 87, 210 and 324).
+The suffix `.archived` stops that. The project adopted `uv` in #373 with its own
+`/uv.lock`; do not restore this old copy over it.
 
 ## Fractalsense build artifacts (archived 2026-07-06)
 

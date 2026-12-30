@@ -74,3 +74,10 @@ für echte Dauer-Sicherung aber bitte den Tag-Weg nutzen).
 - `NICHTRAUM/archive/branches_2026-10-07/repo_audit_2026-04-06.md`
 - `NICHTRAUM/archive/README.md` (Eintrag ergänzt)
 - `OUT/branch_cleanup_2026-10-07.md`
+
+## Nachtrag vom 2026-12-30
+
+Die Befehle oben sind überholt. Die aktuelle Liste (diese 16 und vier neue Branches) und der
+Befehl stehen in `docs/audit/2026-12-30_repo_pflege_branches.md`. Die Tags sind nicht nötig:
+GitHub behält den Kopf jedes PRs auch ohne Branch, und der einzige Commit, den weder `main`
+noch ein PR festhält, liegt als Patch in `NICHTRAUM/archive/branches_2026-12-30/`.

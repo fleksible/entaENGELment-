@@ -112,7 +112,10 @@ Until 2026-12-23 its PRs never turned green on their own
 
 [FACT] The first run after the first fix opened
 [#497](https://github.com/fleksible/entaENGELment-/pull/497): 23 packages, direct
-and transitive, changed only in `pyproject.toml` and `uv.lock`.
+and transitive, changed only in `pyproject.toml` and `uv.lock`. The next one,
+[#517](https://github.com/fleksible/entaENGELment-/pull/517) of 2026-12-28, was
+green at its first head and merged without a manual commit. #416 was closed on
+that evidence.
 
 If a bot lock is incomplete, fall back to the owner decision of 2026-10-18:
 resolve the selected updates with the pinned uv in a dedicated branch
@@ -173,7 +176,7 @@ The monitor installation change merged in
 The later [runtime/reproducibility run](https://github.com/fleksible/entaENGELment-/actions/runs/39395067994)
 and [SBOM reconciliation](https://github.com/fleksible/entaENGELment-/actions/runs/39395067869)
 on the corrected #410 head passed on 2026-10-20. These are the bounded acceptance
-evidence for the lock work in #333; updater work continues in #416. The
+evidence for the lock work in #333; the updater work in #416 ended on 2026-12-30. The
 [2026-10-23 maintenance review](../audit/2026-10-23_maintenance_acceptance.md)
 records the checked revision and remaining limits. A merge or green CI does not
 authorize a public release or promote framework claims to Source of Truth.
