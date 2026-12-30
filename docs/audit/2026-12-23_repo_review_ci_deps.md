@@ -99,3 +99,10 @@ Nach dem Merge von #494 und der Freigabe durch den Maintainer:
 - **#482** geschlossen (Branch erhalten); **#498** bringt `review/repo-abgleich` als PR.
 
 Offen bleiben die öffentlich prüfbaren Nachweise, Secret Scanning und die alten Branches.
+
+## Nachtrag vom 2026-12-30
+
+- **#416** ist geschlossen: #517 war ohne Nacharbeit grün, die Belege stehen im Issue.
+- **`review/repo-abgleich`** ist mit #498 in `main`; `scripts/branch_cleanup.sh` berichtet nur noch.
+- **Alte Branches**, jetzt auch `ci/dependabot-uv-exports`: verzeichnet und zum Löschen
+  freigegeben, siehe `docs/audit/2026-12-30_repo_pflege_branches.md`.

@@ -3,7 +3,7 @@ id: TASK-REPO-FOLLOWUPS-2026-10-27
 title: Repo-Struktur und technische Folgeaufgaben
 status: ACTIVE
 created: 2026-10-27
-updated: 2026-10-28
+updated: 2026-12-30
 assignee: Codex
 priority: high
 ---
@@ -54,8 +54,8 @@ noch deren Statusregister und autorisiert keine Kanonpromotion. Ein Haken unter
 
 ## Begründet offen
 
-- [ ] #416: dauerhafter konsistenter Dependabot-/Export-Pfad; die erfolgreichen
-  manuellen Korrekturen beweisen keine reparierte Updater-Automation.
+- [x] #416: dauerhafter konsistenter Dependabot-/Export-Pfad. Behoben mit #494 und
+  #499; der Bot-PR #517 war ohne Nacharbeit grün. Geschlossen am 2026-12-30.
 - [ ] Safety-Kompatibilität: filelock 4.1.0, safety-schemas 0.0.21 und
   typer 0.27.3 bleiben aufgrund belegter Resolver-Konflikte HOLD.
 - [ ] #418/#423: menschliche Bedeutung der Phase und Sample-/Boundary-Zuordnung.

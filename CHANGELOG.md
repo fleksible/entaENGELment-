@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/CHRONIK.md`, a generated table of contents by date of arrival (`make chronik`), linked from
   README, WELCOME and the master index.
 
+### Fixed
+- `tar` 8.1.9 closes 12 open JS advisories in the desktop build tooling. Our own override had held
+  8.0.2 and blocked Dependabot's security update.
+
 ## [0.1.0-rc1]
 
 First release candidate, dated by its tag. No earlier version was tagged or published. The entries
